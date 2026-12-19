@@ -370,3 +370,7 @@
 .tr-hint{box-shadow:inset 0 0 0 2px #F5E6B0,inset 0 0 24px rgba(245,230,176,.35);animation:rsee 1.1s ease-in-out infinite}
 .tr-th{box-shadow:inset 0 0 0 2px #6AD3F1}
 .bt-ls{display:block;font:400 18px/1 var(--D);color:var(--ft);margin-bottom:3px}
+.bt-horse{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;background:linear-gradient(135deg,#14301C,#0C1F12);border:1px solid #2E6B40;color:var(--ink);text-align:left}
+.bt-horse b{display:block;font:400 22px/1 var(--D);text-transform:uppercase}
+.bt-horse small{font-size:12px;color:#9FC8A8}
+.bt-horse em{font:600 12px/1 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.14em;font-style:normal;color:#C9A85A}
