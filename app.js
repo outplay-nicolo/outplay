@@ -227,7 +227,7 @@
 
   function vHome() {
     const t = tierOf(me.forza), claimed = wallet.last === today();
-    const sec = [['#quiz', 'Quiz', 'Da 1v1 a 4v4', 1], ['#social', 'Social', S.peers.length ? S.peers.length + ' online ora' : 'Chat e fazioni', 1], ['#arcade', 'Arcade', 'In sviluppo', 0], ['#torneo', 'Torneo', 'Settimanale · montepremi', 1], ['#casino', 'Casino', 'Blackjack · gratis', 1], ['#bet', 'Bet', 'Live · 5 campionati', 1], ['#creator', 'Creator', 'In sviluppo', 0]];
+    const sec = [['#quiz', 'Quiz', 'Da 1v1 a 4v4', 1], ['#social', 'Social', S.peers.length ? S.peers.length + ' online ora' : 'Chat e fazioni', 1], ['#arcade', 'Arcade', 'In sviluppo', 0], ['#torneo', 'Torneo', 'Settimanale · montepremi', 1], ['#casino', 'Casino', 'Blackjack, roulette, corse, bet', 1], ['#creator', 'Creator', 'In sviluppo', 0]];
     return '<div class="stack fade">' +
       '<section><p class="lbl acc">Stagione I · Arena live</p><h1 class="h-xl">Arena</h1><p class="sub">Rigori, Tiki-Taka-Toe, Chi è?, Parola, quiz e tris in tempo reale contro chi è online, oppure contro i bot.</p><div style="margin-top:18px">' + btn('Entra in scena', 'go', ' data-v="#gioca"') + '</div></section>' +
       '<section><a href="#profilo" class="row rule"><span class="lbl">Forza</span><span><b style="font:400 26px/1 var(--D)">' + fmt(me.forza) + '</b> <span class="acc" style="font-size:14px;text-transform:uppercase;letter-spacing:.1em">' + t.name + '</span></span></a>' +

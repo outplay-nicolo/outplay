@@ -116,7 +116,7 @@ window.OPG.reg(function (A, C) {
     const mine = w.hb.filter((b) => b.race === r && b.st === 'open');
     const recent = w.hb.filter((b) => b.st !== 'open').slice(-5).reverse();
     const stakes = [10, 25, 50, 100, 250];
-    let html = '<div class="stack fade" style="--g:14px"><div class="row" style="align-items:flex-end"><div><a class="lbl" href="#bet">← Bet</a><h1 class="h-m" style="font-size:38px;margin-top:8px">Corse</h1></div><div style="text-align:right"><b style="font:400 30px/1 var(--D)">' + fmt(w.bp) + '</b><div class="lbl" style="font-size:11px">Punti Bet</div></div></div>';
+    let html = '<div class="stack fade" style="--g:14px"><div class="row" style="align-items:flex-end"><div><a class="lbl" href="#casino">← Casino</a><h1 class="h-m" style="font-size:38px;margin-top:8px">Corse</h1></div><div style="text-align:right"><b style="font:400 30px/1 var(--D)">' + fmt(w.bp) + '</b><div class="lbl" style="font-size:11px">Punti Bet</div></div></div>';
     if (showRace) {
       html += '<div class="ho-wrap">' + trackSvg(showRace) + (H.photo ? '<div class="ho-photo"><b>FOTOFINISH</b><span>' + esc(showRace[d.order[0]].name) + ' per un naso</span></div>' : '') + '</div><div id="hcomm" class="ho-comm"></div>' + showRace.map((h) => '<span class="ho-chip"><i style="background:' + h.silk[0] + ';border-color:' + h.silk[1] + '"></i>' + (h.i + 1) + ' ' + esc(h.name) + '</span>').join('') + '</div>';
       return html;

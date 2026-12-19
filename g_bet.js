@@ -206,7 +206,7 @@ window.OPG.reg(function (A, C) {
     const w = wal(), claim = w.bpDay !== A.today();
     subscribe();
     return '<div class="stack fade" style="--g:16px">' +
-      '<div class="row" style="align-items:flex-end"><div><p class="lbl acc" style="margin:0">Partite vere · punti finti</p><h1 class="h-xl" style="font-size:clamp(72px,24vw,110px)">Bet</h1></div><div style="text-align:right;padding-bottom:8px"><b style="font:400 30px/1 var(--D)">' + fmt(w.bp) + '</b><div class="lbl" style="font-size:11px">Punti Bet</div></div></div>' +
+      '<div class="row" style="align-items:flex-end"><div><a class="lbl" href="#casino">← Casino</a><p class="lbl acc" style="margin:10px 0 0">Partite vere · punti finti</p><h1 class="h-xl" style="font-size:clamp(72px,24vw,110px)">Bet</h1></div><div style="text-align:right;padding-bottom:8px"><b style="font:400 30px/1 var(--D)">' + fmt(w.bp) + '</b><div class="lbl" style="font-size:11px">Punti Bet</div></div></div>' +
       ticker() +
       (claim ? '<button class="tint row" data-act="bclaim" style="width:100%;text-align:left;color:inherit;cursor:pointer"><span><b class="acc">Ricarica di oggi</b><br><span class="muted">+' + DAILY + ' Punti Bet gratuiti</span></span><span style="font:400 22px/1 var(--D)">Prendi</span></button>' : '') +
       '<button class="bt-horse" data-act="bcorse"><span><b>Corse di cavalli</b><small>Una corsa ogni 10 minuti · prossima alle ' + new Date((Math.floor(Date.now() / 600000) + 1) * 600000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</small></span><em>Vai →</em></button>' +
