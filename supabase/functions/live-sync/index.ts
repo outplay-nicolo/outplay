@@ -1,5 +1,6 @@
 // OUTPLAY · live-sync: prende calendario, risultati e classifica da football-data.org e li salva in docs/live/<campionato>.
-// Variabili (Edge Functions → Secrets): FOOTBALL_DATA_TOKEN, CRON_SECRET. SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY ci sono già.
+// Variabile (Edge Functions → Secrets): FOOTBALL_DATA_TOKEN. SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY ci sono già.
+// Chiamarla di più non fa danni: aggiorna solo i risultati.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const LG: Record<string, string> = { sa: 'SA', pl: 'PL', ll: 'PD', bl: 'BL1', l1: 'FL1' };
@@ -13,8 +14,9 @@ async function fd(path: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.headers.get('x-cron-secret') !== Deno.env.get('CRON_SECRET')) return new Response('no', { status: 401 });
-  const lg = new URL(req.url).searchParams.get('lg') ?? '';
+  const url = new URL(req.url);
+  let lg = url.searchParams.get('lg') ?? '';
+  if (!lg) { const mins = Math.floor(Date.now() / 60000); lg = Object.keys(LG)[mins % 5]; } // senza parametro: un campionato al minuto, a rotazione
   const code = LG[lg]; if (!code) return new Response('campionato sconosciuto', { status: 400 });
   const now = new Date();
   try {
