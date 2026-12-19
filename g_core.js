@@ -41,7 +41,8 @@ window.OP_GAMES = function (A) {
   function stopSeek() { MM.seek = null; A.setPresence(); }
   function tryPair() {
     const s = MM.seek; if (!s || !A.room) return;
-    const seekers = A.room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.gs && p.presence.gs.g === s.g && p.presence.gs.n === s.n && (+p.presence.gs.st || 0) === (s.st || 0))
+    const seekers = A.room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.gs && p.presence.gs.g === s.g && p.presence.gs.n === s.n
+    )
       .sort((a, b) => (a.presence.gs.at - b.presence.gs.at) || (a.peer < b.peer ? -1 : 1));
     if (seekers.length < s.n * 2) { A.renderBg(); return; }
     let ta = null, tb = null;
@@ -58,7 +59,8 @@ window.OP_GAMES = function (A) {
     const info = (p, team) => ({ nick: String(p.presence.nick || 'Giocatore').slice(0, 16), fac: p.presence.fac, forza: +p.presence.forza || 99, av: p.presence.av, frame: p.presence.frame, lvl: +p.presence.gs?.lvl || 1, team });
     const players = {}; ta.forEach((p) => { players[p.peer] = info(p, 'a'); }); tb.forEach((p) => { players[p.peer] = info(p, 'b'); });
     const cb = s.onFound; MM.seek = null;
-    payStake(s.g, s.st || 0);
+    // posta diversa? si gioca con la più bassa
+    payStake(s.g, Math.min(...all.map((p) => +(p.presence.gs && p.presence.gs.st) || 0)));
     cb({ name, players, myId: mine.peer, host: ids[0] === mine.peer, order: ids });
   }
   // apre la stanza; h = { start(): payload (solo host), onStart(d), onMsg(peer, d), onLeft(peer) }

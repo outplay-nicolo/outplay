@@ -414,7 +414,7 @@
   }
   function tryPair() {
     if (!S.seek || !room || S.match) return;
-    const seekers = room.peers().filter((p) => p.kind === 'viewer' && p.presence?.seek && !p.presence?.play && (!p.isMe || p.sameTab) && (+p.presence.tst || 0) === (S.seekSt || 0));
+    const seekers = room.peers().filter((p) => p.kind === 'viewer' && p.presence?.seek && !p.presence?.play && (!p.isMe || p.sameTab));
     seekers.sort((a, b) => (a.presence.seek - b.presence.seek) || (a.peer < b.peer ? -1 : 1));
     const mine = seekers.findIndex((p) => p.sameTab);
     if (mine < 0 || seekers.length < 2) return;
@@ -428,6 +428,7 @@
     S.seek = false;
     const o = oppPeer.presence || {};
     S.match = { name, side, b: Array(9).fill(''), turn: 'x', over: false, seq: 0, opp: { nick: o.nick, fac: o.fac, forza: o.forza, av: o.av, frame: o.frame }, oppPeer: oppPeer.peer, waiting: true, st: S.seekSt || 0 };
+    S.match.st = Math.min(S.match.st, +o.tst || 0);
     if (window.OP_STAKE) window.OP_STAKE.pay('tris', S.match.st);
     trisPP(S.match);
     setPresence(); location.hash = '#tris'; render();
@@ -510,7 +511,7 @@
   }
   function vQuizSeek() {
     const z = S.quiz, need = z.n * 2;
-    const same = room ? room.peers().filter((p) => p.presence?.qseek && p.presence.qseek.cat === z.cat && p.presence.qseek.n === z.n).length : 1;
+    const same = room ? room.peers().filter((p) => p.presence?.qseek && p.presence.qseek.n === z.n).length : 1;
     return '<div class="stack fade"><p class="lbl acc">' + D.QUIZ[z.cat].name + ' · ' + z.n + 'v' + z.n + ' online</p><h1 class="h-l">Cerco giocatori</h1>' +
       '<div class="tint"><b style="font:400 44px/1 var(--D)">' + Math.min(same, need) + ' / ' + need + '</b><p class="muted" style="margin:6px 0 0">' + (z.n > 1 ? 'Servono ' + z.n + ' giocatori della tua fazione per la tua squadra, più ' + z.n + ' per l’altra.' : 'Appena un altro giocatore cerca lo stesso quiz, si parte.') + ' Resta su questa pagina.</p></div>' +
       '<button class="ghost" data-act="qseekoff">Annulla ricerca</button></div>';
@@ -686,7 +687,7 @@
   function hash36(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function tryPairQuiz() {
     const z = S.quiz; if (!z || z.phase !== 'seek' || !room) return;
-    const seekers = room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.qseek && p.presence.qseek.cat === z.cat && p.presence.qseek.n === z.n && (+p.presence.qseek.st || 0) === (z.st || 0))
+    const seekers = room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.qseek && p.presence.qseek.n === z.n)
       .sort((a, b) => (a.presence.qseek.at - b.presence.qseek.at) || (a.peer < b.peer ? -1 : 1));
     if (seekers.length < z.n * 2) { renderBg(); return; }
     let teamA = null, teamB = null;
@@ -700,6 +701,10 @@
     const all = teamA.concat(teamB), mine = all.find((p) => p.sameTab);
     if (!mine) { renderBg(); return; }
     const ids = all.map((p) => p.peer).sort();
+    // categoria di chi cerca da più tempo, posta più bassa: così ci si trova sempre
+    const first = all.slice().sort((a, b) => (a.presence.qseek.at - b.presence.qseek.at) || (a.peer < b.peer ? -1 : 1))[0];
+    if (first.presence.qseek.cat && D.QUIZ[first.presence.qseek.cat] && first.presence.qseek.cat !== z.cat) { z.cat = first.presence.qseek.cat; toast('Categoria: ' + D.QUIZ[z.cat].name + ', scelta da chi cercava prima'); }
+    z.st = Math.min(...all.map((p) => +p.presence.qseek.st || 0));
     const name = ('q-' + z.cat.slice(0, 8) + '-' + z.n + '-' + hash36(ids.join('|'))).toLowerCase();
     const players = {};
     teamA.forEach((p) => { players[p.peer] = Object.assign(info(p), { team: 'a' }); });
