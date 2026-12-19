@@ -11,6 +11,14 @@
       if (!window.supabase || !cfg.url || !cfg.anonKey) return null;
       sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
       let { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        // profilo cancellato dal server: riparto pulito
+        const { data: gu, error: ge } = await sb.auth.getUser();
+        if (ge && /not.*found|does not exist|invalid|sub claim/i.test(ge.message || '') || (!ge && !gu?.user)) {
+          await sb.auth.signOut().catch(() => {}); ['op_me', 'op_wallet', 'op_uid'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* niente */ } }); session = null;
+          setTimeout(() => location.reload(), 50); return null;
+        }
+      }
       if (!session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; session = r.data.session; }
       uid = session?.user?.id || null;
       return uid ? sb : null;
