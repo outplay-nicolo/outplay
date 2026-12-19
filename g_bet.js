@@ -203,7 +203,7 @@ window.OPG.reg(function (A, C) {
       '<div class="row" style="align-items:flex-end"><div><p class="lbl acc" style="margin:0">Partite vere · punti finti</p><h1 class="h-xl" style="font-size:clamp(72px,24vw,110px)">Bet</h1></div><div style="text-align:right;padding-bottom:8px"><b style="font:400 30px/1 var(--D)">' + fmt(w.bp) + '</b><div class="lbl" style="font-size:11px">Punti Bet</div></div></div>' +
       ticker() +
       (claim ? '<button class="tint row" data-act="bclaim" style="width:100%;text-align:left;color:inherit;cursor:pointer"><span><b class="acc">Ricarica di oggi</b><br><span class="muted">+' + DAILY + ' Punti Bet gratuiti</span></span><span style="font:400 22px/1 var(--D)">Prendi</span></button>' : '') +
-      '<div class="tabs">' + LG.map((l) => '<button data-act="btab2" data-v="' + l.k + '" class="' + (ST.view === 'list' && ST.tab === l.k ? 'on' : '') + '"><i class="bt-lg" style="background:' + l.c + '"></i>' + l.n + '</button>').join('') + '<button data-act="bmine" class="' + (ST.view === 'mine' ? 'on' : '') + '">Le mie (' + w.bets.filter((b) => b.st === 'open').length + ')</button></div>' +
+      '<div class="tabs">' + LG.map((l) => '<button data-act="btab2" data-v="' + l.k + '" class="' + (ST.view === 'list' && ST.tab === l.k ? 'on' : '') + '"><i class="bt-lg" style="background:' + l.c + '"></i>' + l.n + '</button>').join('') + '<button data-act="bmine" class="' + (ST.view === 'mine' ? 'on' : '') + '">Le mie (' + w.bets.filter((b) => b.st === 'open').length + ')</button><button data-act="bcorse"><i class="bt-lg" style="background:#C9A85A"></i>Cavalli</button></div>' +
       '<div>' + (ST.view === 'mine' ? mine() : league(ST.tab)) + '</div>' +
       slip() +
       '<p class="muted" style="margin:0;font-size:12px">I Punti Bet sono gratuiti, non si comprano e non si convertono in OUTCOIN né in denaro. Risultati e calendario si aggiornano da soli e possono avere qualche minuto di ritardo. Le giocate chiudono al calcio d’inizio.</p></div>';
@@ -221,6 +221,7 @@ window.OPG.reg(function (A, C) {
   G.acts.bdel = (v) => { ST.slip = ST.slip.filter((s) => s.id !== v); A.render(); };
   G.acts.bclear = () => { ST.slip = []; A.render(); };
   G.acts.bplace = place;
+  G.acts.bcorse = () => { location.hash = '#corse'; };
   G.acts.brefresh = (v) => { const d = DATA[v]; if (d && Date.now() - (d.at || 0) < 4 * 60e3) { A.toast('Dati appena aggiornati'); return; } maybeRefresh(v, true); };
   G.acts.bclaim = () => { const w = wal(); if (w.bpDay === A.today()) return; w.bpDay = A.today(); w.bp += DAILY; A.saveMe(); A.toast('+' + DAILY + ' Punti Bet'); A.render(); };
   G.inputs.bstake = (e) => { ST.stake = Math.max(0, Math.floor(+e.target.value || 0)); const tot = ST.slip.reduce((p, s) => p * s.odd, 1), el = document.getElementById('bwin'); if (el) el.textContent = 'Vinci ' + fmt(Math.round(ST.stake * tot)); };

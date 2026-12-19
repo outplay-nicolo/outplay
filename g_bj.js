@@ -121,7 +121,7 @@ window.OPG.reg(function (A, C) {
     const w = wal();
     return '<div class="stack fade"><div><p class="lbl acc">Solo valuta gratuita</p><h1 class="h-xl">Casino</h1><p class="sub">Si gioca con i Casino Coins: ogni giorno ne ricevi ' + fmt(DAILY) + ' gratis. Non hanno valore e non si convertono in niente.</p></div>' +
       '<div class="row rule"><span class="muted">Saldo</span><b style="font:400 28px/1 var(--D)">' + fmt(w.cc) + ' CC</b></div>' +
-      '<nav class="list"><a href="#bj"><span class="n">01</span><span class="t">Blackjack</span><span class="h">Contro il banco</span></a><a href="#casino" aria-disabled="true"><span class="n">02</span><span class="t off">Roulette</span><span class="h">Prossimo giro</span></a></nav>' +
+      '<nav class="list"><a href="#bj"><span class="n">01</span><span class="t">Blackjack</span><span class="h">Contro il banco</span></a><a href="#roulette"><span class="n">02</span><span class="t">Roulette</span><span class="h">Tavolo condiviso · un giro al minuto</span></a></nav>' +
       '<div class="grid3"><div class="stat on"><b>' + fmt(w.ccHands || 0) + '</b><span>Mani</span></div><div class="stat"><b>' + ((w.ccNet || 0) > 0 ? '+' : '') + fmt(w.ccNet || 0) + '</b><span>Saldo netto</span></div><div class="stat"><b>16+</b><span>Età</span></div></div></div>';
   }
 
