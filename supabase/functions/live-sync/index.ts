@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
   const now = new Date();
   try {
     const [m, s] = await Promise.all([
-      fd(`competitions/${code}/matches?dateFrom=${day(new Date(+now - 3 * 864e5))}&dateTo=${day(new Date(+now + 8 * 864e5))}`),
+      fd(`competitions/${code}/matches?dateFrom=${day(new Date(+now - 2 * 864e5))}&dateTo=${day(new Date(+now + 7 * 864e5))}`),
       fd(`competitions/${code}/standings`),
     ]);
     const name = (t: any) => t?.shortName || t?.name || '?';
