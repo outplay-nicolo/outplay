@@ -60,12 +60,14 @@
   const LOCKED = { hair: { mohawk: 'hair_mohawk' }, glasses: { shades: 'glasses_shades' }, hat: { cap: 'hat_cap', beanie: 'hat_beanie', fedora: 'hat_fedora' }, earring: { gold: 'earring_gold' } };
 
   function randomAvatar() {
+    if (window.OP_AV) return window.OP_AV.random();
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     const r = () => 20 + Math.round(Math.random() * 60);
     return Object.assign({}, AV0, { skin: pick(SKINS), faceW: r(), jaw: r(), eyeS: r(), eyeG: r(), eye: pick(EYEC), brow: r(), browT: r(), noseW: r(), noseL: r(), mouthW: r(), lips: r(), hair: pick(['short', 'buzz', 'side', 'curly', 'afro', 'long', 'bun']), hairC: pick(HAIRC.slice(0, 10)), beard: pick(['none', 'none', 'stubble', 'goatee', 'full']), glasses: pick(['none', 'none', 'round', 'square']) });
   }
 
   function avatarSVG(cfg, fac, size) {
+    if (window.OP_AV) return window.OP_AV.svg(cfg, pal(fac), size);
     const a = Object.assign({}, AV0, cfg || {});
     const p = pal(fac), id = 'av' + (++gid);
     const rx = 13 + a.faceW * 0.04, jw = rx * (0.45 + a.jaw * 0.004), k = rx / 15;
@@ -869,23 +871,27 @@
 
   // ---------- AVATAR ----------
   function vAvatar() {
-    const a = S.avDraft || (S.avDraft = Object.assign({}, AV0, me.av));
+    const a = S.avDraft || (S.avDraft = Object.assign({}, window.OP_AV ? window.OP_AV.AV0 : AV0, me.av));
     const tab = S.avTab;
     const slider = (k, l) => '<label class="row" style="gap:12px;font-size:14px;color:var(--ink2)"><span style="width:118px">' + l + '</span><input type="range" min="0" max="100" value="' + a[k] + '" data-in="' + k + '" style="flex:1;accent-color:var(--f)" aria-label="' + l + '"></label>';
-    const sw = (k, list) => '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">' + list.map((c) => '<button data-act="avset" data-k="' + k + '" data-v="' + c + '" aria-label="' + c + '" style="aspect-ratio:1;border-radius:50%;border:0;background:' + c + ';box-shadow:' + (a[k] === c ? '0 0 0 2px #080808,0 0 0 4px var(--ft)' : 'inset 0 0 0 1px rgba(255,255,255,.16)') + '"></button>').join('') + '</div>';
+    const sw = (k, list) => '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">' + list.map((c0) => { const v = Array.isArray(c0) ? c0[0] : c0, c = Array.isArray(c0) ? c0[1] : c0; return '<button data-act="avset" data-k="' + k + '" data-v="' + v + '" aria-label="' + v + '" style="aspect-ratio:1;border-radius:50%;border:0;background:' + c + ';box-shadow:' + (a[k] === v ? '0 0 0 2px #080808,0 0 0 4px var(--ft)' : 'inset 0 0 0 1px rgba(255,255,255,.16)') + '"></button>'; }).join('') + '</div>';
     const opts = (k, list) => '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' + list.map(([v, l]) => { const lock = LOCKED[k]?.[v], has = !lock || wallet.inv.includes(lock); return '<button data-act="' + (has ? 'avset' : 'avlock') + '" data-k="' + k + '" data-v="' + v + '" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;background:' + (a[k] === v ? 'var(--fi)' : 'var(--s1)') + ';border:1px solid ' + (a[k] === v ? 'var(--fl)' : 'var(--hl2)') + ';font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">' + avatarSVG(Object.assign({}, a, { [k]: v }), me.fac, 52) + '<span>' + l + (has ? '' : ' · ' + D.SHOP.find((s) => s.key === lock).price) + '</span></button>'; }).join('') + '</div>';
+    const O = window.OP_AV ? window.OP_AV.OPT : {}, X = window.OP_AV || {};
     const T = {
-      viso: slider('faceW', 'Larghezza viso') + slider('jaw', 'Mascella') + slider('age', 'Età e rughe') + slider('freckles', 'Lentiggini'),
-      pelle: '<p class="lbl">Tono</p>' + sw('skin', SKINS),
-      occhi: slider('eyeS', 'Grandezza') + slider('eyeG', 'Distanza') + slider('brow', 'Spessore sopracciglia') + slider('browT', 'Inclinazione') + '<p class="lbl">Colore occhi</p>' + sw('eye', EYEC),
-      naso: slider('noseW', 'Larghezza naso') + slider('noseL', 'Lunghezza naso') + slider('mouthW', 'Larghezza bocca') + slider('lips', 'Labbra'),
-      capelli: opts('hair', HAIRS) + '<p class="lbl">Colore</p>' + sw('hairC', HAIRC),
-      barba: opts('beard', BEARDS),
-      extra: '<p class="lbl">Occhiali</p>' + opts('glasses', GLASSES) + '<p class="lbl">Cappello</p>' + opts('hat', HATS) + '<p class="lbl">Orecchino</p>' + opts('earring', EARRINGS),
+      viso: '<p class="lbl">Forma</p>' + opts('head', O.head || []) + slider('faceW', 'Larghezza viso') + slider('jaw', 'Mascella'),
+      pelle: '<p class="lbl">Tono</p>' + sw('skin', X.SKINS || SKINS) + slider('blush', 'Guance') + slider('freckles', 'Lentiggini') + slider('age', 'Età e rughe'),
+      occhi: '<p class="lbl">Forma</p>' + opts('eyeShape', O.eyeShape || []) + slider('eyeS', 'Grandezza') + slider('eyeG', 'Distanza') + slider('lash', 'Ciglia') + '<p class="lbl">Colore occhi</p>' + sw('eye', X.EYEC || EYEC),
+      sopracciglia: opts('browStyle', O.browStyle || []) + slider('brow', 'Spessore') + slider('browT', 'Inclinazione'),
+      naso: '<p class="lbl">Naso</p>' + opts('nose', O.nose || []) + slider('noseW', 'Larghezza naso') + slider('noseL', 'Lunghezza naso'),
+      bocca: '<p class="lbl">Espressione</p>' + opts('mouth', O.mouth || []) + slider('mouthW', 'Larghezza bocca') + slider('lips', 'Labbra') + '<p class="lbl">Colore labbra</p>' + sw('lipC', (X.LIPC || []).map((c) => (c === 'auto' ? ['auto', 'linear-gradient(135deg,' + a.skin + ',#8A2A2E)'] : c))),
+      capelli: opts('hair', O.hair || HAIRS) + '<p class="lbl">Colore</p>' + sw('hairC', X.HAIRC || HAIRC),
+      barba: opts('beard', O.beard || BEARDS),
+      vestiti: opts('outfit', O.outfit || []) + '<p class="lbl">Colore</p>' + sw('clothC', (X.CLOTHC || []).map((c) => (c === 'fac' ? ['fac', pal(me.fac).acc] : c))) + (a.outfit === 'jersey' ? slider('num', 'Numero di maglia') : ''),
+      extra: '<p class="lbl">Occhiali</p>' + opts('glasses', O.glasses || GLASSES) + '<p class="lbl">Cappello</p>' + opts('hat', O.hat || HATS) + '<p class="lbl">Orecchini</p>' + opts('earring', O.earring || EARRINGS) + '<p class="lbl">Dettagli</p>' + opts('extra', O.extra || []),
     };
     return '<div class="stack fade"><div class="row" style="align-items:flex-end"><div><a href="#profilo" class="lbl">← Profilo</a><h1 class="h-l" style="margin-top:4px">Avatar</h1></div><span class="lbl acc" style="padding-bottom:6px">Anteprima live</span></div>' +
       '<div class="row" style="justify-content:flex-start;gap:16px"><span id="avBig">' + av(a, me.fac, 150, me.frame) + '</span><div style="flex:1;display:flex;flex-direction:column;gap:8px"><button class="ghost" data-act="avrand">Casuale</button><button class="ghost" data-act="avreset">Annulla modifiche</button></div></div>' +
-      '<div class="tabs">' + [['viso', 'Viso'], ['pelle', 'Pelle'], ['occhi', 'Occhi'], ['naso', 'Naso e bocca'], ['capelli', 'Capelli'], ['barba', 'Barba'], ['extra', 'Accessori']].map(([k, l]) => '<button data-act="avtab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
+      '<div class="tabs">' + [['viso', 'Viso'], ['pelle', 'Pelle'], ['occhi', 'Occhi'], ['sopracciglia', 'Sopracciglia'], ['naso', 'Naso'], ['bocca', 'Bocca'], ['capelli', 'Capelli'], ['barba', 'Barba'], ['vestiti', 'Vestiti'], ['extra', 'Accessori']].map(([k, l]) => '<button data-act="avtab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:14px">' + T[tab] + '</div>' +
       btn('Salva avatar', 'avsave') + '<p class="muted">Arriveranno: modello 3D, creazione da selfie, corpo e vestiti.</p></div>';
   }
