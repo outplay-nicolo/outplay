@@ -1057,7 +1057,7 @@
     if (!window.OP_VER || location.protocol === 'file:') return;
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== window.OP_VER && !GM.busy() && !S.quiz && !S.match) { toast('Nuova versione di OUTPLAY: aggiorno…'); setTimeout(() => { location.replace(location.pathname + '?v=' + j.v + location.hash); }, 900); } } catch (e) { /* niente */ }
   }
-  setInterval(checkVersion, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  setInterval(checkVersion, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkVersion(); setTimeout(() => { try { setPresence(); } catch (e) { /* niente */ } }, 800); } });
   async function boot() {
     me = Object.assign(newMe(), LS.get('me') || {});
     wallet = Object.assign(newWallet(), LS.get('wallet') || {});
