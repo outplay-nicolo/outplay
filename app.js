@@ -211,6 +211,7 @@
     return '<div class="stack fade">' +
       '<div style="display:flex;justify-content:center;margin-top:8px">' + logo(f || DEFAULT_FAC, 96) + '</div>' +
       '<div><p class="lbl acc">Play beyond limits</p><h1 class="h-xl">Outplay</h1><p class="sub">Tre cose e sei dentro.</p></div>' +
+      '<button type="button" class="ghost" data-act="loginshow" style="border-color:var(--fl)">Hai già un account? Entra qui</button>' +
       '<form id="onb" class="stack">' +
       '<label class="field"><span class="lbl">Nickname</span><input class="in1" id="onNick" maxlength="16" autocomplete="nickname" placeholder="Lettere, numeri e _" value="' + esc(me.nick) + '" required></label>' +
       '<label class="field"><span class="lbl">Password</span><input class="in1" id="onPass" type="password" autocomplete="new-password" placeholder="Quella che vuoi, anche corta" required></label>' +
@@ -1018,7 +1019,7 @@
         const sb = e.target.querySelector('button[type=submit]'); if (sb) sb.disabled = true;
         window.OP_AUTH.claim(nick, pass).then((r) => {
           if (sb) sb.disabled = false;
-          if (!r.ok) return toast(r.err === 'preso' ? 'Nickname già preso: scegline un altro' : 'Non riesco a creare l’account, riprova');
+          if (!r.ok) return (r.err === 'preso' ? (S.login = true, render(), setTimeout(() => { const i = $('#lNick'); if (i) i.value = nick; }, 50), toast('Questo nickname esiste già: se è tuo, entra con la password')) : toast('Non riesco a creare l’account, riprova'));
           S.acc = { ok: true, anon: false, name: nick.toLowerCase() };
           me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render(); welcome();
         }).catch(() => { if (sb) sb.disabled = false; toast('Non riesco a creare l’account, riprova'); });
@@ -1051,6 +1052,12 @@
   function welcome() { const U = window.OP_PPUI; if (!U) return; U.intro(me.nick, me.fac, logo(me.fac, 130), () => setTimeout(showPP, 700)); }
   function showPP() { const U = window.OP_PPUI; if (!U || me.ppSeen || S.ppOpen) return; S.ppOpen = true; U.reveal(me.fac, () => { S.ppOpen = false; me.ppSeen = 1; saveMe(); }); }
   function confirmLogout() { if (S.outArm && Date.now() - S.outArm < 4000) return true; S.outArm = Date.now(); toast('Tocca di nuovo Esci per confermare'); return false; }
+  // nuova versione pubblicata? ricarico da solo, così non serve un link nuovo
+  async function checkVersion() {
+    if (!window.OP_VER || location.protocol === 'file:') return;
+    try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v !== window.OP_VER && !GM.busy() && !S.quiz && !S.match) { toast('Nuova versione di OUTPLAY: aggiorno…'); setTimeout(() => { location.replace(location.pathname + '?v=' + j.v + location.hash); }, 900); } } catch (e) { /* niente */ }
+  }
+  setInterval(checkVersion, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   async function boot() {
     me = Object.assign(newMe(), LS.get('me') || {});
     wallet = Object.assign(newWallet(), LS.get('wallet') || {});

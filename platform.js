@@ -14,7 +14,7 @@
       if (session) {
         // profilo cancellato dal server: riparto pulito
         const { data: gu, error: ge } = await sb.auth.getUser();
-        if (ge && /not.*found|does not exist|invalid|sub claim/i.test(ge.message || '') || (!ge && !gu?.user)) {
+        if (ge && (ge.status === 403 || ge.status === 404) && /does not exist|not found/i.test(ge.message || '')) {
           await sb.auth.signOut().catch(() => {}); ['op_me', 'op_wallet', 'op_uid'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* niente */ } }); session = null;
           setTimeout(() => location.reload(), 50); return null;
         }
