@@ -195,16 +195,29 @@
   // ---------------- viste ----------------
   const btn = (label, act, extra) => '<button class="btn" data-act="' + act + '"' + (extra || '') + '><span>' + label + '</span><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M0 6 H20 M15 1 L20 6 L15 11" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>';
 
+  function vLogin() {
+    return '<div class="stack fade">' +
+      '<div style="display:flex;justify-content:center;margin-top:8px">' + logo(DEFAULT_FAC, 96) + '</div>' +
+      '<div><p class="lbl acc">Bentornato</p><h1 class="h-xl">Entra</h1><p class="sub">Nickname e password, fine.</p></div>' +
+      '<form id="lform" class="stack">' +
+      '<label class="field"><span class="lbl">Nickname</span><input class="in1" id="lNick" maxlength="16" autocomplete="username" required></label>' +
+      '<label class="field"><span class="lbl">Password</span><input class="in1" id="lPass" type="password" autocomplete="current-password" required></label>' +
+      '<button class="btn" type="submit"><span>Entra</span><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M0 6 H20 M15 1 L20 6 L15 11" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' +
+      '<button type="button" class="ghost" data-act="loginhide">Sono nuovo: crea il profilo</button></form></div>';
+  }
   function vOnboard() {
     const f = S.pendingFac || me.fac;
+    if (S.login) return vLogin();
     return '<div class="stack fade">' +
       '<div style="display:flex;justify-content:center;margin-top:8px">' + logo(f || DEFAULT_FAC, 96) + '</div>' +
       '<div><p class="lbl acc">Play beyond limits</p><h1 class="h-xl">Outplay</h1><p class="sub">Tre cose e sei dentro.</p></div>' +
       '<form id="onb" class="stack">' +
       '<label class="field"><span class="lbl">Nickname</span><input class="in1" id="onNick" maxlength="16" autocomplete="nickname" placeholder="Lettere, numeri e _" value="' + esc(me.nick) + '" required></label>' +
+      '<label class="field"><span class="lbl">Password</span><input class="in1" id="onPass" type="password" autocomplete="new-password" placeholder="Quella che vuoi, anche corta" required></label>' +
       '<label class="field"><span class="lbl">Data di nascita</span><input class="in1" id="onBorn" type="date" value="' + esc(me.born) + '" required></label>' +
       '<div><span class="lbl">La tua fazione</span><p class="muted" style="margin:6px 0 12px">Nei giochi a squadre giochi solo con chi ha il tuo colore.</p>' + facGrid(f) + '</div>' +
       '<button class="btn" type="submit"><span>Entra in scena</span><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M0 6 H20 M15 1 L20 6 L15 11" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' +
+      '<button type="button" class="ghost" data-act="loginshow">Ho già un account: entra</button>' +
       '<p class="muted">Solo dai 16 anni in su. OUTPLAY non usa soldi veri.</p></form></div>';
   }
   function facGrid(sel) {
@@ -692,6 +705,9 @@
       '<section id="fazione" class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><div class="row"><h2 class="h-m">Fazione</h2><span class="lbl" style="font-size:12px">' + (canFac ? '1 cambio disponibile' : 'Cambio già usato') + '</span></div><p class="muted">Tocca un colore per vedere l’anteprima. Logo, pulsanti e aura cambiano subito.</p>' +
       '<div class="row" style="justify-content:flex-start;gap:16px">' + logo(S.pendingFac || me.fac, 56) + '<span class="muted">' + (pend ? 'Anteprima: confermi per tenerlo.' : 'Il tuo colore attuale.') + '</span></div>' +
       (canFac ? facGrid(S.pendingFac || me.fac) : '') + (canFac && pend ? '<p style="color:#F0B440;margin:0;font-size:14px">Il cambio è definitivo: si può fare una sola volta.</p>' + btn('Conferma fazione', 'facok') + '<button class="ghost" data-act="facno">Annulla anteprima</button>' : '') + '</section>' +
+      (S.acc && S.acc.ok ? '<section class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><h2 class="h-m">Account</h2>' + (S.acc.anon
+        ? '<p class="muted" style="margin:0">Il tuo profilo vive solo su questo browser. Scegli una password per ritrovarlo ovunque.</p><form id="aform" class="stack" style="--g:10px"><input class="in1" id="aPass" type="password" autocomplete="new-password" placeholder="Password, quella che vuoi"><button class="btn c" type="submit"><span>Proteggi account</span></button></form>'
+        : '<p class="muted" style="margin:0">Entri da qualsiasi telefono con <b style="color:var(--ink)">' + esc(me.nick) + '</b> e la tua password.</p><button class="ghost" data-act="logout">Esci</button>') + '</section>' : '') +
       '<section class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><h2 class="h-m">Aura</h2><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + [['off', 'Spenta'], ['soft', 'Soffusa'], ['full', 'Piena']].map(([k, l]) => '<button data-act="aura" data-v="' + k + '" class="' + (me.aura === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></section>' +
       '</div>';
   }
@@ -790,7 +806,10 @@
     const act = el.dataset.act, v = el.dataset.v;
     if (GM.click(act, v, el, e)) return;
     if (act === 'go') { location.hash = v; return; }
-    if (act === 'fac') { S.pendingFac = v; applyTheme(v, me.aura); if (!me.fac || !me.nick) { const nick = $('#onNick')?.value, born = $('#onBorn')?.value; render(); if (nick != null) { $('#onNick').value = nick; $('#onBorn').value = born; } } else render(); return; }
+    if (act === 'loginshow') { S.login = true; render(); return; }
+    if (act === 'loginhide') { S.login = false; render(); return; }
+    if (act === 'logout') { if (!confirmLogout()) return; window.OP_AUTH.logout().then(() => { LS.set('me', null); LS.set('wallet', null); LS.set('uid', null); location.hash = '#home'; location.reload(); }); return; }
+    if (act === 'fac') { S.pendingFac = v; applyTheme(v, me.aura); if (!me.fac || !me.nick) { const nick = $('#onNick')?.value, born = $('#onBorn')?.value, pw = $('#onPass')?.value; render(); if (nick != null) { $('#onNick').value = nick; $('#onBorn').value = born; $('#onPass').value = pw || ''; } } else render(); return; }
     if (act === 'facok') { me.fac = S.pendingFac; me.facCh++; S.pendingFac = null; applyTheme(me.fac, me.aura); saveMe(); setPresence(); toast('Fazione aggiornata'); render(); return; }
     if (act === 'facno') { S.pendingFac = null; applyTheme(me.fac, me.aura); render(); return; }
     if (act === 'tofac') { e.preventDefault(); document.getElementById('fazione')?.scrollIntoView({ behavior: 'smooth' }); return; }
@@ -838,9 +857,33 @@
       const b = new Date(born + 'T12:00:00'), n = new Date(); let age = n.getFullYear() - b.getFullYear(); if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) age--;
       if (age < 16) return toast('OUTPLAY è per chi ha almeno 16 anni');
       if (!fac) return toast('Scegli il colore della tua fazione');
+      const pass = $('#onPass').value;
+      if (!pass) return toast('Scegli una password');
+      if (window.OP_AUTH && window.supabase && !(S.acc && !S.acc.anon)) {
+        const sb = e.target.querySelector('button[type=submit]'); if (sb) sb.disabled = true;
+        window.OP_AUTH.claim(nick, pass).then((r) => {
+          if (sb) sb.disabled = false;
+          if (!r.ok) return toast(r.err === 'preso' ? 'Nickname già preso: scegline un altro' : 'Non riesco a creare l’account, riprova');
+          S.acc = { ok: true, anon: false, name: nick.toLowerCase() };
+          me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render();
+        });
+        return;
+      }
       me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render(); return;
     }
-    if (e.target.id === 'pform') { const nick = $('#pNick').value.trim().replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); if (nick.length < 3) return toast('Nickname troppo corto'); me.nick = nick; me.bio = $('#pBio').value.slice(0, 200); saveMe(); setPresence(); toast('Profilo aggiornato'); render(); return; }
+    if (e.target.id === 'lform') {
+      const nick = $('#lNick').value.trim(), pass = $('#lPass').value; if (!nick || !pass || !window.OP_AUTH) return;
+      window.OP_AUTH.login(nick, pass).then((r) => { if (!r.ok) return toast('Nickname o password sbagliati'); LS.set('me', null); LS.set('wallet', null); location.hash = '#home'; location.reload(); });
+      return;
+    }
+    if (e.target.id === 'aform') {
+      const pass = $('#aPass').value; if (!pass || !window.OP_AUTH) return toast('Scegli una password');
+      window.OP_AUTH.claim(me.nick, pass).then((r) => { if (!r.ok) return toast(r.err === 'preso' ? 'Il tuo nickname è già usato da un altro account: cambialo e riprova' : 'Non riesco a salvare la password, riprova'); S.acc = { ok: true, anon: false, name: me.nick.toLowerCase() }; toast('Account protetto'); render(); });
+      return;
+    }
+    if (e.target.id === 'pform') { const nick = $('#pNick').value.trim().replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); if (nick.length < 3) return toast('Nickname troppo corto');
+      if (S.acc && !S.acc.anon && nick.toLowerCase() !== S.acc.name && window.OP_AUTH) { window.OP_AUTH.rename(nick).then((r) => { if (!r.ok) return toast(r.err === 'preso' ? 'Nickname già preso' : 'Non riesco a cambiare il nickname'); S.acc.name = nick.toLowerCase(); me.nick = nick; me.bio = $('#pBio').value.slice(0, 200); saveMe(); setPresence(); toast('Profilo aggiornato: ora entri con ' + nick); render(); }); return; }
+      me.nick = nick; me.bio = $('#pBio').value.slice(0, 200); saveMe(); setPresence(); toast('Profilo aggiornato'); render(); return; }
     if (e.target.id === 'cform') { const i = $('#cIn'); const t = i.value; i.value = ''; sendChat(t); }
   });
   document.addEventListener('keydown', (e) => GM.key(e));
@@ -849,6 +892,7 @@
   $('#avTop').addEventListener('click', () => { location.hash = '#profilo'; });
 
   // ---------------- avvio ----------------
+  function confirmLogout() { if (S.outArm && Date.now() - S.outArm < 4000) return true; S.outArm = Date.now(); toast('Tocca di nuovo Esci per confermare'); return false; }
   async function boot() {
     me = Object.assign(newMe(), LS.get('me') || {});
     wallet = Object.assign(newWallet(), LS.get('wallet') || {});
@@ -872,6 +916,7 @@
         applyTheme(me.fac || DEFAULT_FAC, me.aura); render();
       } catch (e) { db = null; toast('Uso il salvataggio locale: online non disponibile'); }
     } else db = null;
+    if (db && window.OP_AUTH) { try { S.acc = await window.OP_AUTH.state(); if (S.view === 'profilo' || !me.nick) render(); } catch (e) { S.acc = null; } }
     try { room = await timeout(cl.use('room'), 15000); } catch (e) { room = null; }
     if (room) {
       room.onPeers((ch) => { const seen = new Set(); S.peers = ch.peers.filter((p) => p.kind === 'viewer').sort((a, b) => (b.sameTab ? 1 : 0) - (a.sameTab ? 1 : 0)).filter((p) => { const k = p.isMe ? 'me' : (p.by || p.presence?.uid || p.peer); if (seen.has(k)) return false; seen.add(k); return true; }); tryPair(); tryPairQuiz(); GM.peers(); if (['home', 'gioca', 'tris', 'social'].includes(S.view) && !S.match) renderBg(); }, () => { room = null; });

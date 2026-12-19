@@ -88,6 +88,28 @@
     };
   }
 
+
+  // ---------- account: nickname + password, niente email ----------
+  const DOM = '@giocatori.outplay-nicolo.github.io';
+  async function keyOf(pass) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('outplay|' + pass)); return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join(''); }
+  async function callAcc(body) {
+    const { data, error } = await sb.functions.invoke('account', { body });
+    if (!error) return data || { ok: true };
+    let j = null; try { j = await error.context.json(); } catch (e) { /* niente */ }
+    return { ok: false, err: (j && j.err) || 'rete' };
+  }
+  window.OP_AUTH = {
+    async state() { const ok = await init(); if (!ok) return { ok: false }; const { data: { session } } = await sb.auth.getSession(); const u = session && session.user; return { ok: true, anon: !u || u.is_anonymous || !u.email, name: u && u.email ? u.email.split('@')[0] : '' }; },
+    async claim(nick, pass) { await init(); return callAcc({ action: 'claim', nick, key: await keyOf(pass) }); },
+    async rename(nick) { await init(); return callAcc({ action: 'rename', nick }); },
+    async login(nick, pass) {
+      await init();
+      const r = await sb.auth.signInWithPassword({ email: nick.toLowerCase() + DOM, password: await keyOf(pass) });
+      return r.error ? { ok: false, err: 'credenziali' } : { ok: true };
+    },
+    async logout() { await init(); await sb.auth.signOut(); },
+  };
+
   // ---------- ingresso unico, come su claude.ai ----------
   window.claude = {
     async use(name) {
