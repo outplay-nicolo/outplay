@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OUTPLAY</title>
+<meta name="claude:search" content="OUTPLAY è una piattaforma di giochi online in stile noir cinematografico: Tris in tempo reale contro altri giocatori o contro il computer, quiz a tempo che diventano più difficili man mano che vinci, classifiche, shop di oggetti estetici e un avatar personalizzabile. Ogni giocatore sceglie una fazione tra 89 colori e tutta l'app, logo compreso, prende quel colore.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080808;--s1:#0F0F0F;--s2:#141414;--hl:#232323;--hl2:#2A2A2A;--ink:#F2F0EB;--ink2:#B4B0A8;--ink3:#8C8983;--f:#F2F0EB;--ft:#F2F0EB;--fo:#080808;--fi:rgba(242,240,235,.16);--fl:rgba(242,240,235,.5);--fg:rgba(242,240,235,.34);--fe:transparent;--aura:.34;--D:'Anton','Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'IBM Plex Sans Condensed',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--ft);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#aura{position:fixed;left:50%;top:-260px;width:760px;height:620px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--fg),transparent);opacity:var(--aura);pointer-events:none;z-index:0;transition:background .4s}
+#grain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.07;z-index:60;mix-blend-mode:screen}
+header.top{position:sticky;top:0;z-index:40;background:rgba(8,8,8,.92);backdrop-filter:blur(8px);border-bottom:1px solid #1A1A1A}
+header.top .in{max-width:560px;margin:0 auto;height:60px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lock{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0}
+.lock b{font:400 19px/1 var(--D);letter-spacing:.05em}
+.bal{display:flex;align-items:center;gap:12px}
+.bal button{background:none;border:0;padding:6px 0;font-weight:600;font-size:15px}
+.bal small{color:var(--ink3);font-weight:400}
+main{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:22px 18px 120px}
+nav.bot{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#080808;border-top:1px solid #1E1E1E;padding-bottom:env(safe-area-inset-bottom)}
+nav.bot .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav.bot a{height:62px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);position:relative}
+nav.bot a.on{color:var(--ink)}
+nav.bot a.on::after{content:"";position:absolute;left:22%;right:22%;bottom:12px;height:2px;background:var(--f)}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:70;background:#141414;border:1px solid var(--fl);padding:10px 16px;font-weight:600;font-size:14px;transition:.25s cubic-bezier(.2,.8,.2,1);max-width:90vw;pointer-events:none}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+<div id="aura"></div>
+<svg id="grain" aria-hidden="true"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
+
+<header class="top" id="top" hidden>
+  <div class="in">
+    <button class="lock" id="lockup" aria-label="Home"><span id="logoS"></span><b>OUTPLAY</b></button>
+    <div class="bal"><button id="ocBtn" aria-label="Saldo OUTCOIN"><span id="ocTop">0</span> <small>OC</small></button><button id="avTop" aria-label="Profilo"></button></div>
+  </div>
+</header>
+
+<style>
+/* componenti condivisi */
+.lbl{font-size:13px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink3)}
+.acc{color:var(--ft)}
+.h-xl{font:400 clamp(88px,30vw,128px)/.86 var(--D);text-transform:uppercase;margin:6px 0 0;letter-spacing:-.01em}
+.h-l{font:400 56px/1 var(--D);text-transform:uppercase;margin:0}
+.h-m{font:400 28px/1 var(--D);text-transform:uppercase;margin:0}
+.sub{color:var(--ink2);font-size:15px;margin:10px 0 0}
+.btn{display:flex;align-items:center;justify-content:space-between;gap:12px;height:52px;padding:0 18px;border:1px solid var(--fe);background:var(--f);color:var(--fo);font:400 20px/1 var(--D);letter-spacing:.06em;text-transform:uppercase;width:100%;transition:transform .14s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45}
+.btn.c{justify-content:center}
+.ghost{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border:1px solid #3A3A3A;background:transparent;font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;width:100%;transition:transform .14s,border-color .2s}
+.ghost:active{transform:scale(.97)}
+.ghost:hover{border-color:var(--fl)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rule{border-top:1px solid var(--hl2);border-bottom:1px solid var(--hl2);padding:11px 0}
+.list a,.list button.li{display:flex;align-items:center;gap:14px;min-height:52px;border:0;border-bottom:1px solid #1C1C1C;background:none;padding:8px 0;width:100%;text-align:left}
+.list .n{width:24px;font-size:13px;font-weight:600;color:var(--ft);font-variant-numeric:tabular-nums}
+.list .t{flex:1;font:400 29px/1 var(--D);text-transform:uppercase;transition:transform .2s}
+.list a:hover .t,.list button.li:hover .t{transform:translateX(4px)}
+.list .t.off{color:#6F6C66}
+.list .h{font-size:13px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;text-align:right}
+.stack>*+*{margin-top:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stat{border-top:2px solid var(--hl2);padding-top:10px}
+.stat.on{border-color:var(--f)}
+.stat b{display:block;font:400 28px/1.15 var(--D)}
+.stat span{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--hl);overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:0 0 10px;font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.tabs button.on{color:var(--ink);border-color:var(--f)}
+.card{background:var(--s1);border:1px solid var(--hl);padding:16px}
+.tint{background:var(--fi);border:1px solid var(--fl);padding:14px 16px}
+.field{display:block}
+.field span{display:block;margin-bottom:6px}
+.in1{width:100%;height:50px;background:var(--s1);border:1px solid var(--hl2);padding:0 14px;font-size:16px;outline:0}
+.in1:focus{border-color:var(--fl)}
+textarea.in1{height:auto;padding:12px 14px;resize:none}
+.seg{display:grid;border:1px solid var(--hl2)}
+.seg button{height:44px;border:0;background:transparent;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+.seg button.on{background:var(--f);color:var(--fo)}
+.muted{color:var(--ink3);font-size:14px}
+.av{display:inline-block;border-radius:50%;overflow:hidden;flex:none;vertical-align:middle}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.fade{animation:fd .28s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fd{from{opacity:0;transform:translateY(10px)}}
+</style>
+<main id="view" aria-live="polite">
+  <p class="lbl">Carico OUTPLAY…</p>
+</main>
+
+<nav class="bot" id="nav" hidden aria-label="Navigazione principale">
+  <div class="in">
+    <a href="#home" data-n="home">Home</a>
+    <a href="#gioca" data-n="gioca">Gioca</a>
+    <a href="#classifica" data-n="classifica">Classifica</a>
+    <a href="#shop" data-n="shop">Shop</a>
+    <a href="#profilo" data-n="profilo">Profilo</a>
+  </div>
+</nav>
+<div id="toast" role="status"></div>
+
+<link rel="stylesheet" href="games.css">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="platform.js"></script>
+<script src="data.js"></script>
+<script src="data2.js"></script>
+<script src="g_core.js"></script>
+<script src="g_rigori.js"></script>
+<script src="g_tiki.js"></script>
+<script src="g_chie.js"></script>
+<script src="g_parola.js"></script>
+<script src="g_bj.js"></script>
+<script src="g_bet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
