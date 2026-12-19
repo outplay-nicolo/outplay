@@ -227,7 +227,7 @@
 
   function vHome() {
     const t = tierOf(me.forza), claimed = wallet.last === today();
-    const sec = [['#quiz', 'Quiz', 'Da 1v1 a 4v4', 1], ['#social', 'Social', S.peers.length ? S.peers.length + ' online ora' : 'Chat e fazioni', 1], ['#arcade', 'Arcade', 'In sviluppo', 0], ['#casino', 'Casino', 'Blackjack · gratis', 1], ['#bet', 'Bet', 'Live · 5 campionati', 1], ['#creator', 'Creator', 'In sviluppo', 0]];
+    const sec = [['#quiz', 'Quiz', 'Da 1v1 a 4v4', 1], ['#social', 'Social', S.peers.length ? S.peers.length + ' online ora' : 'Chat e fazioni', 1], ['#arcade', 'Arcade', 'In sviluppo', 0], ['#torneo', 'Torneo', 'Settimanale · montepremi', 1], ['#casino', 'Casino', 'Blackjack · gratis', 1], ['#bet', 'Bet', 'Live · 5 campionati', 1], ['#creator', 'Creator', 'In sviluppo', 0]];
     return '<div class="stack fade">' +
       '<section><p class="lbl acc">Stagione I · Arena live</p><h1 class="h-xl">Arena</h1><p class="sub">Rigori, Tiki-Taka-Toe, Chi è?, Parola, quiz e tris in tempo reale contro chi è online, oppure contro i bot.</p><div style="margin-top:18px">' + btn('Entra in scena', 'go', ' data-v="#gioca"') + '</div></section>' +
       '<section><a href="#profilo" class="row rule"><span class="lbl">Forza</span><span><b style="font:400 26px/1 var(--D)">' + fmt(me.forza) + '</b> <span class="acc" style="font-size:14px;text-transform:uppercase;letter-spacing:.1em">' + t.name + '</span></span></a>' +
@@ -254,7 +254,7 @@
     return '<div class="stack fade">' +
       '<section><p class="lbl acc">Arena · Tris</p><h1 class="h-xl">Arena</h1><p class="sub">' + (room ? (online === 1 ? '1 giocatore online ora' : online + ' giocatori online ora') + '. La partita rapida ti abbina con chi sta cercando.' : 'Il gioco online non è disponibile in questa vista: puoi giocare contro il computer.') + '</p></section>' +
       '<div class="stack" style="--g:10px">' +
-      (room ? (S.seek ? '<div class="tint row"><span><b class="lbl acc" style="display:block">Cerco un avversario…</b><span class="muted">Resta su questa pagina. Chi preme “Partita rapida” entra con te.</span></span></div><button class="ghost" data-act="seek-off">Annulla ricerca</button>' : btn('Partita rapida online', 'seek')) : '') +
+      (room ? (S.seek ? '<div class="tint row"><span><b class="lbl acc" style="display:block">Cerco un avversario…</b><span class="muted">Resta su questa pagina. Chi preme “Partita rapida” entra con te.</span></span></div><button class="ghost" data-act="seek-off">Annulla ricerca</button>' : stakeSeg('tstake') + btn('Partita rapida online', 'seek')) : '') +
       '<div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="ghost" data-act="cpu" data-v="easy">CPU facile</button><button class="ghost" data-act="cpu" data-v="hard">CPU imbattibile</button></div>' +
       '</div>' +
       '<section><div class="grid3"><div class="stat on"><b>' + fmt(me.games.tris.f + 0) + '</b><span>Forza tris</span></div><div class="stat"><b>' + me.games.tris.w + '</b><span>Vittorie</span></div><div class="stat"><b>' + me.games.tris.s + '</b><span>Serie</span></div></div></section>' +
@@ -355,6 +355,7 @@
     if (m.cpu) { if (m.res === 'w') { ledger('Vittoria contro la CPU', 5); m.note = '+5 OC. Contro la CPU la FORZA non cambia.'; } else m.note = 'Allenamento: la FORZA non cambia.'; saveMe(); return; }
     const r = applyResult('tris', m.res, m.opp?.forza, 0.6);
     m.delta = r.delta; m.bonus = r.bonus;
+    if (window.OP_STAKE) { const sn = window.OP_STAKE.settle('tris', m.res); if (sn) m.note = sn.trim(); } if (window.OP_TOUR) window.OP_TOUR(m.res);
     if (m.res === 'w') ledger('Vittoria in Arena', 20);
     saveMe();
   }
@@ -387,13 +388,13 @@
   }
   function setPresence() {
     if (!room || !me?.nick) return;
-    const gp = GM.presence(), seek = held('seek', S.seek ? S.seekAt : null), qseek = held('qseek', S.quiz?.phase === 'seek' ? { cat: S.quiz.cat, n: S.quiz.n, at: S.quiz.at, lvl: catLevel(S.quiz.cat) } : null), gs = held('gs', gp.gs);
+    const gp = GM.presence(), seek = held('seek', S.seek ? S.seekAt : null), qseek = held('qseek', S.quiz?.phase === 'seek' ? { cat: S.quiz.cat, n: S.quiz.n, at: S.quiz.at, lvl: catLevel(S.quiz.cat), st: S.quiz.st || 0 } : null), gs = held('gs', gp.gs);
     const holding = (seek && !S.seek) || (qseek && S.quiz?.phase !== 'seek') || (gs && !gp.gs);
-    room.presence({ nick: me.nick.slice(0, 16), fac: me.fac, forza: me.forza, uid: uid, seek, qseek, ...gp, gs, play: !holding && ((!!S.match && !S.match.cpu) || (!!S.quiz && S.quiz.mode === 'online') || gp.gplay), av: me.av, frame: me.frame || '' }).catch(() => {});
+    room.presence({ tst: S.seekSt || 0, nick: me.nick.slice(0, 16), fac: me.fac, forza: me.forza, uid: uid, seek, qseek, ...gp, gs, play: !holding && ((!!S.match && !S.match.cpu) || (!!S.quiz && S.quiz.mode === 'online') || gp.gplay), av: me.av, frame: me.frame || '' }).catch(() => {});
   }
   function tryPair() {
     if (!S.seek || !room || S.match) return;
-    const seekers = room.peers().filter((p) => p.kind === 'viewer' && p.presence?.seek && !p.presence?.play && (!p.isMe || p.sameTab));
+    const seekers = room.peers().filter((p) => p.kind === 'viewer' && p.presence?.seek && !p.presence?.play && (!p.isMe || p.sameTab) && (+p.presence.tst || 0) === (S.seekSt || 0));
     seekers.sort((a, b) => (a.presence.seek - b.presence.seek) || (a.peer < b.peer ? -1 : 1));
     const mine = seekers.findIndex((p) => p.sameTab);
     if (mine < 0 || seekers.length < 2) return;
@@ -406,7 +407,8 @@
   async function startOnline(name, side, oppPeer) {
     S.seek = false;
     const o = oppPeer.presence || {};
-    S.match = { name, side, b: Array(9).fill(''), turn: 'x', over: false, seq: 0, opp: { nick: o.nick, fac: o.fac, forza: o.forza, av: o.av, frame: o.frame }, oppPeer: oppPeer.peer, waiting: true };
+    S.match = { name, side, b: Array(9).fill(''), turn: 'x', over: false, seq: 0, opp: { nick: o.nick, fac: o.fac, forza: o.forza, av: o.av, frame: o.frame }, oppPeer: oppPeer.peer, waiting: true, st: S.seekSt || 0 };
+    if (window.OP_STAKE) window.OP_STAKE.pay('tris', S.match.st);
     trisPP(S.match);
     setPresence(); location.hash = '#tris'; render();
     try {
@@ -436,9 +438,9 @@
   function oppLeft(note) {
     const m = S.match; if (!m || m.over) return;
     m.over = true; m.res = 'w'; m.note = note;
-    const r = applyResult('tris', 'w', m.opp?.forza, 0.6); m.delta = r.delta; m.bonus = r.bonus; ledger('Vittoria in Arena', 20); saveMe(); render();
+    const r = applyResult('tris', 'w', m.opp?.forza, 0.6); m.delta = r.delta; m.bonus = r.bonus; ledger('Vittoria in Arena', 20); if (window.OP_STAKE) { const sn = window.OP_STAKE.settle('tris', 'w'); if (sn) m.note += sn; } if (window.OP_TOUR) window.OP_TOUR('w'); saveMe(); render();
   }
-  function resetOnline() { const m = S.match; trisPP(m); m.b = Array(9).fill(''); m.turn = 'x'; m.over = false; m.seq = (m.seq || 0) + 100; m.side = m.side === 'x' ? 'o' : 'x'; m.meAgain = m.oppAgain = false; m.delta = null; m.bonus = 0; m.note = ''; render(); }
+  function resetOnline() { const m = S.match; trisPP(m); if (window.OP_STAKE && m.st) { if (m.st > wallet.oc) { toast('OC finiti: la rivincita è senza posta'); m.st = 0; } window.OP_STAKE.pay('tris', m.st); } m.b = Array(9).fill(''); m.turn = 'x'; m.over = false; m.seq = (m.seq || 0) + 100; m.side = m.side === 'x' ? 'o' : 'x'; m.meAgain = m.oppAgain = false; m.delta = null; m.bonus = 0; m.note = ''; render(); }
   function leaveMatch() { const m = S.match; if (m?.room) m.room.leave().catch(() => {}); S.match = null; setPresence(); render(); }
 
   // ---------- QUIZ: 1v1 fino a 4v4, online o contro bot ----------
@@ -483,7 +485,7 @@
     const sizes = [1, 2, 3, 4].map((x) => '<button data-act="qn" data-v="' + x + '" class="' + (n === x ? 'on' : '') + '">' + x + 'v' + x + '</button>').join('');
     return '<div class="stack fade"><div><button class="lbl" data-act="qcatback" style="background:none;border:0;padding:0">← Categorie</button><h1 class="h-l" style="margin-top:4px">' + D.QUIZ[k].name + '</h1><p class="sub">Livello ' + LVL[catLevel(k)] + ' · ' + QN + ' domande · ' + Math.round(timeFor(catLevel(k))) + ' secondi l’una</p></div>' +
       '<section class="stack"><p class="lbl">Squadre</p><div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + sizes + '</div><p class="muted" style="margin:8px 0 0">' + (n > 1 ? 'Nelle squadre giochi solo con chi ha la tua stessa fazione. Vince la squadra con più punti.' : 'Uno contro uno: risposta giusta 100 punti, più fino a 50 per la velocità.') + '</p></section>' +
-      '<section class="stack"><p class="lbl">Online · classificata</p>' + (room ? btn('Cerca partita ' + n + 'v' + n, 'qseek') : '<p class="muted">Online non disponibile in questa vista.</p>') + '</section>' +
+      '<section class="stack"><p class="lbl">Online · classificata</p>' + (room ? stakeSeg('qstake') + btn('Cerca partita ' + n + 'v' + n, 'qseek') : '<p class="muted">Online non disponibile in questa vista.</p>') + '</section>' +
       '<section class="stack"><p class="lbl">Contro bot · allenamento</p><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + Object.entries(BOTS).map(([key, b]) => '<button data-act="qbotl" data-v="' + key + '" class="' + (bl === key ? 'on' : '') + '">' + b.name + '</button>').join('') + '</div><button class="ghost" data-act="qbot">Gioca contro bot ' + n + 'v' + n + '</button><p class="muted" style="margin:0">Contro i bot la FORZA non cambia, ma il livello della categoria sì, e guadagni OC.</p></section></div>';
   }
   function vQuizSeek() {
@@ -631,7 +633,7 @@
     const opps = Object.values(z.players).filter((p) => p.team === other);
     const oppForza = opps.reduce((s, p) => s + (p.forza || 99), 0) / Math.max(1, opps.length);
     let delta = null, bonus = 0;
-    if (z.mode === 'online') { const r = applyResult('quiz', res, oppForza, 0.8); delta = r.delta; bonus = r.bonus; }
+    if (z.mode === 'online') { const r = applyResult('quiz', res, oppForza, 0.8); delta = r.delta; bonus = r.bonus; const sn = window.OP_STAKE ? window.OP_STAKE.settle('quiz', res) : ''; if (sn) setTimeout(() => toast(sn.trim()), 600); if (window.OP_TOUR) window.OP_TOUR(res); }
     const cat = D.QUIZ[z.cat], qr = me.qr[z.cat] || { r: 1, best: null };
     const before = clamp(Math.round(qr.r), 1, 5);
     const good = res === 'w' || correct >= 4;
@@ -645,20 +647,26 @@
   }
   function quitQuiz() {
     const z = S.quiz; clearInterval(qTimer);
+    if (z && (z.mode === 'online' || z.phase === 'wait') && window.OP_STAKE) { if (z.phase === 'play') { window.OP_STAKE.settle('quiz', 'l'); if (window.OP_TOUR) window.OP_TOUR('l'); } else if (z.phase === 'wait') window.OP_STAKE.refund(); }
     if (z?.room) z.room.leave().catch(() => {});
     S.quiz = null; setPresence();
   }
 
   // ---- online: ricerca, squadre per fazione, partita ----
+  function stakeSeg(act) {
+    const ST = window.OP_STAKE; if (!ST) return '';
+    return '<div class="stack" style="--g:6px"><span class="muted" style="font-size:12px">Posta in OC: chi vince prende il doppio, col pareggio torna indietro. Hai ' + fmt(wallet.oc) + ' OC.</span><div class="seg" style="grid-template-columns:repeat(' + ST.list.length + ',minmax(0,1fr))">' + ST.list.map((v) => '<button data-act="' + act + '" data-v="' + v + '" class="' + (ST.get() === v ? 'on' : '') + '">' + (v ? v + ' OC' : 'Gratis') + '</button>').join('') + '</div></div>';
+  }
   function seekQuiz() {
     if (!room) return;
-    S.quiz = { phase: 'seek', cat: S.quizCat, n: S.quizN || 1, at: Date.now() };
+    const st = window.OP_STAKE ? window.OP_STAKE.get() : 0; if (st > wallet.oc) return toast('Non hai abbastanza OC per questa posta');
+    S.quiz = { phase: 'seek', cat: S.quizCat, n: S.quizN || 1, at: Date.now(), st };
     setPresence(); render(); setTimeout(tryPairQuiz, 600);
   }
   function hash36(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function tryPairQuiz() {
     const z = S.quiz; if (!z || z.phase !== 'seek' || !room) return;
-    const seekers = room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.qseek && p.presence.qseek.cat === z.cat && p.presence.qseek.n === z.n)
+    const seekers = room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.qseek && p.presence.qseek.cat === z.cat && p.presence.qseek.n === z.n && (+p.presence.qseek.st || 0) === (z.st || 0))
       .sort((a, b) => (a.presence.qseek.at - b.presence.qseek.at) || (a.peer < b.peer ? -1 : 1));
     if (seekers.length < z.n * 2) { renderBg(); return; }
     let teamA = null, teamB = null;
@@ -681,6 +689,7 @@
   const info = (p) => ({ nick: String(p.presence.nick || 'Giocatore').slice(0, 16), fac: p.presence.fac, forza: +p.presence.forza || 99, av: p.presence.av, frame: p.presence.frame, lvl: +p.presence.qseek?.lvl || 1 });
   async function joinQuiz(name, players, myPeer, host) {
     const z = S.quiz; z.phase = 'wait'; z.name = name; z.players = players; z.myId = myPeer; z.host = host;
+    if (window.OP_STAKE) window.OP_STAKE.pay('quiz', z.st || 0);
     setPresence(); render();
     try {
       const r = await room.join(name);
@@ -718,7 +727,7 @@
         if (zz.phase === 'play') ch.left.forEach((p) => { if (zz.ans[p.peer]) zz.ans[p.peer] = zz.ans[p.peer].map((v) => (v == null ? 0 : v)); });
         renderBg();
       });
-    } catch (e) { toast('Partita online non disponibile'); S.quiz = null; render(); }
+    } catch (e) { toast('Partita online non disponibile'); if (window.OP_STAKE) window.OP_STAKE.refund(); S.quiz = null; render(); }
   }
 
   // ---- viste partita ----
@@ -809,7 +818,7 @@
     const played = me.games.tris.w + me.games.tris.l + (me.games.tris.d || 0) + me.games.quiz.w + me.games.quiz.l;
     const wins = me.games.tris.w + me.games.quiz.w;
     const frames = Array.from({ length: 10 }, (_, i) => clamp(best - i * 5, 0, 5) / 5);
-    const canFac = me.facCh < 1;
+    const facCost = me.facCh < 1 ? 0 : 1000, canFac = true;
     const pend = S.pendingFac && S.pendingFac !== me.fac;
     return '<div class="stack fade">' +
       '<header class="row" style="justify-content:flex-start;gap:16px">' + av(me.av, me.fac, 96, me.frame) + '<div style="min-width:0"><h1 class="h-l" style="font-size:44px;overflow:hidden;text-overflow:ellipsis">' + esc(me.nick) + '</h1><p class="muted" style="margin:4px 0 0">' + t.name + (nt ? ' · ' + (nt.min - me.forza) + ' a ' + nt.name : '') + '</p><a href="#fazione" data-act="tofac" style="display:inline-flex;align-items:center;gap:8px;margin-top:10px;border:1px solid var(--fl);padding:6px 10px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase"><span class="dot" style="margin:0;width:10px;height:10px;background:var(--f)"></span>La tua fazione</a></div></header>' +
@@ -821,9 +830,9 @@
       (window.OP_PPUI ? '<a href="#passpartout" style="display:block">' + window.OP_PPUI.card(window.OP_PPUI.of(me.fac)) + '</a>' : '') +
       '<div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><a class="ghost" href="#avatar">Modifica avatar</a><a class="ghost" href="#shop">Shop</a></div>' +
       '<section class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><h2 class="h-m">Dati pubblici</h2><form id="pform" class="stack" style="--x:0"><label class="field"><span class="lbl">Nickname</span><input class="in1" id="pNick" maxlength="16" value="' + esc(me.nick) + '"></label><label class="field"><span class="lbl">Bio</span><textarea class="in1" id="pBio" rows="3" maxlength="200" placeholder="Due righe su di te">' + esc(me.bio) + '</textarea></label><button class="btn c" type="submit">Salva</button></form></section>' +
-      '<section id="fazione" class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><div class="row"><h2 class="h-m">Fazione</h2><span class="lbl" style="font-size:12px">' + (canFac ? '1 cambio disponibile' : 'Cambio già usato') + '</span></div><p class="muted">Tocca un colore per vedere l’anteprima. Logo, pulsanti e aura cambiano subito.</p>' +
+      '<section id="fazione" class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><div class="row"><h2 class="h-m">Fazione</h2><span class="lbl" style="font-size:12px">' + (facCost ? 'Cambio: ' + facCost + ' OC' : '1 cambio gratis') + '</span></div><p class="muted">Tocca un colore per vedere l’anteprima. Logo, pulsanti e aura cambiano subito.</p>' +
       '<div class="row" style="justify-content:flex-start;gap:16px">' + logo(S.pendingFac || me.fac, 56) + '<span class="muted">' + (pend ? 'Anteprima: confermi per tenerlo.' : 'Il tuo colore attuale.') + '</span></div>' +
-      (canFac ? facGrid(S.pendingFac || me.fac) : '') + (canFac && pend ? '<p style="color:#F0B440;margin:0;font-size:14px">Il cambio è definitivo: si può fare una sola volta.</p>' + btn('Conferma fazione', 'facok') + '<button class="ghost" data-act="facno">Annulla anteprima</button>' : '') + '</section>' +
+      (canFac ? facGrid(S.pendingFac || me.fac) : '') + (canFac && pend ? '<p style="color:#F0B440;margin:0;font-size:14px">' + (facCost ? 'Questo cambio costa ' + facCost + ' OC. Cambia anche il tuo Passpartout.' : 'Il primo cambio è gratis, i successivi costano 1.000 OC. Cambia anche il tuo Passpartout.') + '</p>' + btn('Conferma fazione' + (facCost ? ' · ' + facCost + ' OC' : ''), 'facok') + '<button class="ghost" data-act="facno">Annulla anteprima</button>' : '') + '</section>' +
       (S.acc && S.acc.ok ? '<section class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><h2 class="h-m">Account</h2>' + (S.acc.anon
         ? '<p class="muted" style="margin:0">Il tuo profilo vive solo su questo browser. Scegli una password per ritrovarlo ovunque.</p><form id="aform" class="stack" style="--g:10px"><input class="in1" id="aPass" type="password" autocomplete="new-password" placeholder="Password, quella che vuoi"><button class="btn c" type="submit"><span>Proteggi account</span></button></form>'
         : '<p class="muted" style="margin:0">Entri da qualsiasi telefono con <b style="color:var(--ink)">' + esc(me.nick) + '</b> e la tua password.</p><button class="ghost" data-act="logout">Esci</button>') + '</section>' : '') +
@@ -929,18 +938,19 @@
     if (act === 'loginhide') { S.login = false; render(); return; }
     if (act === 'logout') { if (!confirmLogout()) return; window.OP_AUTH.logout().then(() => { LS.set('me', null); LS.set('wallet', null); LS.set('uid', null); location.hash = '#home'; location.reload(); }); return; }
     if (act === 'fac') { S.pendingFac = v; applyTheme(v, me.aura); if (!me.fac || !me.nick) { const nick = $('#onNick')?.value, born = $('#onBorn')?.value, pw = $('#onPass')?.value; render(); if (nick != null) { $('#onNick').value = nick; $('#onBorn').value = born; $('#onPass').value = pw || ''; } } else render(); return; }
-    if (act === 'facok') { me.fac = S.pendingFac; me.facCh++; S.pendingFac = null; applyTheme(me.fac, me.aura); saveMe(); setPresence(); toast('Fazione aggiornata'); render(); return; }
+    if (act === 'facok') { const cost = me.facCh < 1 ? 0 : 1000; if (cost > wallet.oc) return toast('Servono ' + cost + ' OC per cambiare fazione'); if (cost) ledger('Cambio fazione', -cost); me.fac = S.pendingFac; me.facCh++; S.pendingFac = null; applyTheme(me.fac, me.aura); saveMe(); setPresence(); toast('Fazione aggiornata'); render(); return; }
     if (act === 'facno') { S.pendingFac = null; applyTheme(me.fac, me.aura); render(); return; }
     if (act === 'tofac') { e.preventDefault(); document.getElementById('fazione')?.scrollIntoView({ behavior: 'smooth' }); return; }
     if (act === 'aura') { me.aura = v; applyTheme(me.fac, me.aura); saveMe(); render(); return; }
     if (act === 'salary') { const t = tierOf(me.forza); if (wallet.last === today()) return; const y = new Date(); y.setDate(y.getDate() - 1); const yd = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0'); wallet.dstreak = wallet.last === yd ? wallet.dstreak + 1 : 1; wallet.last = today(); ledger('Stipendio ' + t.name, t.salary); saveMe(); toast('+' + t.salary + ' OC · serie ' + wallet.dstreak + ' giorni'); render(); return; }
     if (act === 'cpu') { startCpu(v); return; }
-    if (act === 'seek') { if (!room) return; S.seek = true; S.seekAt = Date.now(); setPresence(); render(); setTimeout(tryPair, 600); return; }
+    if (act === 'qstake' || act === 'tstake') { if (window.OP_STAKE) window.OP_STAKE.set(+v); render(); return; }
+    if (act === 'seek') { if (!room) return; S.seekSt = window.OP_STAKE ? window.OP_STAKE.get() : 0; if (S.seekSt > wallet.oc) return toast('Non hai abbastanza OC per questa posta'); S.seek = true; S.seekAt = Date.now(); setPresence(); render(); setTimeout(tryPair, 600); return; }
     if (act === 'seek-off') { S.seek = false; setPresence(); render(); return; }
     if (act === 'cell') { play(+v); return; }
     if (act === 'again') { const m = S.match; if (!m) return; if (m.cpu) { startCpu(m.cpu); return; } m.meAgain = true; m.room?.emit('again', { at: Date.now() }).catch(() => {}); if (m.oppAgain) resetOnline(); else { toast('Rivincita chiesta: aspetto l’avversario'); } return; }
-    if (act === 'quit') { const m = S.match; if (!m || m.over) return; m.room?.emit('quit', {}).catch(() => {}); m.over = true; m.res = 'l'; const r = applyResult('tris', 'l', m.opp?.forza, 0.6); m.delta = r.delta; m.note = 'Ti sei arreso.'; saveMe(); render(); return; }
-    if (act === 'leave') { if (S.match && !S.match.over && !S.match.cpu) { const m = S.match; m.room?.emit('quit', {}).catch(() => {}); applyResult('tris', 'l', m.opp?.forza, 0.6); saveMe(); } leaveMatch(); return; }
+    if (act === 'quit') { const m = S.match; if (!m || m.over) return; m.room?.emit('quit', {}).catch(() => {}); m.over = true; m.res = 'l'; const r = applyResult('tris', 'l', m.opp?.forza, 0.6); m.delta = r.delta; m.note = 'Ti sei arreso.'; if (window.OP_STAKE) window.OP_STAKE.settle('tris', 'l'); if (window.OP_TOUR) window.OP_TOUR('l'); saveMe(); render(); return; }
+    if (act === 'leave') { if (S.match && !S.match.over && !S.match.cpu) { const m = S.match; m.room?.emit('quit', {}).catch(() => {}); applyResult('tris', 'l', m.opp?.forza, 0.6); if (window.OP_STAKE) window.OP_STAKE.settle('tris', 'l'); if (window.OP_TOUR) window.OP_TOUR('l'); saveMe(); } leaveMatch(); return; }
     if (act === 'qcat') { S.quizCat = v; render(); return; }
     if (act === 'qcatback') { S.quizCat = null; render(); return; }
     if (act === 'qn') { S.quizN = +v; render(); return; }
@@ -1001,6 +1011,7 @@
       return;
     }
     if (e.target.id === 'pform') { const nick = $('#pNick').value.trim().replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); if (nick.length < 3) return toast('Nickname troppo corto');
+      if (nick !== me.nick) { if (wallet.oc < 200) return toast('Cambiare nickname costa 200 OC'); if (!S.nickOk || S.nickOk !== nick) { S.nickOk = nick; return toast('Cambiare nickname costa 200 OC: premi di nuovo Salva per confermare'); } S.nickOk = null; ledger('Cambio nickname', -200); }
       if (S.acc && !S.acc.anon && nick.toLowerCase() !== S.acc.name && window.OP_AUTH) { window.OP_AUTH.rename(nick).then((r) => { if (!r.ok) return toast(r.err === 'preso' ? 'Nickname già preso' : 'Non riesco a cambiare il nickname'); S.acc.name = nick.toLowerCase(); me.nick = nick; me.bio = $('#pBio').value.slice(0, 200); saveMe(); setPresence(); toast('Profilo aggiornato: ora entri con ' + nick); render(); }); return; }
       me.nick = nick; me.bio = $('#pBio').value.slice(0, 200); saveMe(); setPresence(); toast('Profilo aggiornato'); render(); return; }
     if (e.target.id === 'cform') { const i = $('#cIn'); const t = i.value; i.value = ''; sendChat(t); }

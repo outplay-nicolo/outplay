@@ -19,16 +19,29 @@ window.OP_GAMES = function (A) {
   function ensure(k) { const g = A.me.games; if (!g[k]) g[k] = { f: 0, w: 0, l: 0, d: 0, s: 0, best: 0, bonus: 0 }; return g[k]; }
 
   // ---------- ricerca e stanze online ----------
-  const MM = { seek: null, cur: null };
-  function presence() { return { gs: MM.seek ? { g: MM.seek.g, n: MM.seek.n, at: MM.seek.at, lvl: MM.seek.lvl || 1 } : null }; }
+  const MM = { seek: null, cur: null, stk: 0, pot: null };
+  const STAKES = [0, 50, 100, 250, 500];
+  function presence() { return { gs: MM.seek ? { g: MM.seek.g, n: MM.seek.n, at: MM.seek.at, lvl: MM.seek.lvl || 1, st: MM.seek.st || 0 } : null }; }
   function seek(g, n, onFound, lvl) {
     if (!A.room) { A.toast('Online non disponibile in questa vista'); return; }
-    MM.seek = { g, n, at: Date.now(), onFound, lvl }; A.setPresence(); A.render(); setTimeout(tryPair, 500);
+    if (MM.stk > A.wallet.oc) { A.toast('Non hai abbastanza OC per questa posta'); return; }
+    MM.seek = { g, n, at: Date.now(), onFound, lvl, st: MM.stk }; A.setPresence(); A.render(); setTimeout(tryPair, 500);
   }
+  // ---------- posta in OC ----------
+  function payStake(key, st) { if (!st) { MM.pot = null; return; } A.ledger('Posta · ' + key, -st); A.saveMe(); MM.pot = { key, st }; }
+  function refundStake() { const p = MM.pot; if (!p) return; A.ledger('Posta restituita', p.st); A.saveMe(); MM.pot = null; }
+  function settleStake(key, res) {
+    const p = MM.pot; if (!p || p.key !== key) return '';
+    MM.pot = null;
+    if (res === 'w') { A.ledger('Posta vinta · ' + key, p.st * 2); A.saveMe(); return ' Posta: +' + p.st * 2 + ' OC.'; }
+    if (res === 'd') { A.ledger('Posta restituita · ' + key, p.st); A.saveMe(); return ' Posta restituita.'; }
+    return ' Posta persa: −' + p.st + ' OC.';
+  }
+  window.OP_STAKE = { get: () => MM.stk, set: (v) => { MM.stk = +v || 0; }, pay: payStake, refund: refundStake, settle: settleStake, list: STAKES };
   function stopSeek() { MM.seek = null; A.setPresence(); }
   function tryPair() {
     const s = MM.seek; if (!s || !A.room) return;
-    const seekers = A.room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.gs && p.presence.gs.g === s.g && p.presence.gs.n === s.n)
+    const seekers = A.room.peers().filter((p) => p.kind === 'viewer' && (!p.isMe || p.sameTab) && p.presence?.gs && p.presence.gs.g === s.g && p.presence.gs.n === s.n && (+p.presence.gs.st || 0) === (s.st || 0))
       .sort((a, b) => (a.presence.gs.at - b.presence.gs.at) || (a.peer < b.peer ? -1 : 1));
     if (seekers.length < s.n * 2) { A.renderBg(); return; }
     let ta = null, tb = null;
@@ -45,6 +58,7 @@ window.OP_GAMES = function (A) {
     const info = (p, team) => ({ nick: String(p.presence.nick || 'Giocatore').slice(0, 16), fac: p.presence.fac, forza: +p.presence.forza || 99, av: p.presence.av, frame: p.presence.frame, lvl: +p.presence.gs?.lvl || 1, team });
     const players = {}; ta.forEach((p) => { players[p.peer] = info(p, 'a'); }); tb.forEach((p) => { players[p.peer] = info(p, 'b'); });
     const cb = s.onFound; MM.seek = null;
+    payStake(s.g, s.st || 0);
     cb({ name, players, myId: mine.peer, host: ids[0] === mine.peer, order: ids });
   }
   // apre la stanza; h = { start(): payload (solo host), onStart(d), onMsg(peer, d), onLeft(peer) }
@@ -75,7 +89,7 @@ window.OP_GAMES = function (A) {
         }
         ch.left.forEach((p) => { if (!p.sameTab && m.players[p.peer]) h.onLeft(p.peer, false); });
       });
-    } catch (e) { A.toast('Partita online non disponibile'); MM.cur = null; h.onFail && h.onFail(); }
+    } catch (e) { A.toast('Partita online non disponibile'); MM.cur = null; refundStake(); h.onFail && h.onFail(); }
   }
   function send(d) { const c = MM.cur; if (c?.room) c.room.emit('gm', d).catch(() => {}); }
   function close(quit) { const c = MM.cur; if (!c) return; if (quit) send({ t: 'quit' }); if (c.room) c.room.leave().catch(() => {}); MM.cur = null; A.setPresence(); }
@@ -91,6 +105,7 @@ window.OP_GAMES = function (A) {
       (o.hero || '') +
       (o.sizes && o.sizes.length > 1 ? '<section class="stack" style="--g:8px"><p class="lbl">Squadre</p>' + seg(o.sizes.map((x) => [x, x + 'v' + x]), o.n, o.actN) + (o.n > 1 ? '<p class="muted" style="margin:8px 0 0">Online giochi in squadra solo con chi ha la tua stessa fazione.</p>' : '') + '</section>' : '') +
       '<section class="stack"><p class="lbl">Online · classificata</p>' +
+        (A.room && !s ? '<div class="stack" style="--g:6px"><span class="muted" style="font-size:12px">Posta in OC: chi vince prende il doppio, col pareggio torna indietro. Hai ' + fmt(A.wallet.oc) + ' OC.</span>' + seg(STAKES.map((v) => [v, v ? v + ' OC' : 'Gratis']), MM.stk, 'gstake') + '</div>' : '') +
         (!A.room ? '<p class="muted">Online non disponibile in questa vista.</p>' : s ? '<div class="tint"><b class="lbl acc" style="display:block">Cerco ' + (o.n > 1 ? o.n * 2 - 1 + ' giocatori' : 'un avversario') + '…</b><span class="muted">Resta su questa pagina: chi cerca la stessa partita entra con te.</span></div><button class="ghost" data-act="gseekoff">Annulla ricerca</button>' : A.btn('Cerca partita' + (o.sizes && o.sizes.length > 1 ? ' ' + o.n + 'v' + o.n : ''), o.actSeek)) + '</section>' +
       '<section class="stack"><p class="lbl">Contro bot · allenamento</p>' + seg(Object.entries(LEVELS), o.lvl, o.actL) + '<button class="ghost" data-act="' + o.actBot + '">Gioca contro bot' + (o.sizes && o.sizes.length > 1 ? ' ' + o.n + 'v' + o.n : '') + '</button><p class="muted" style="margin:0">Contro i bot la FORZA non cambia: vinci OC.</p></section>' +
       (o.extra || '') +
@@ -109,7 +124,7 @@ window.OP_GAMES = function (A) {
   // risultato comune: FORZA online, OC con i bot
   function settle(key, res, opp, coef, online, ocWin) {
     ensure(key);
-    if (online) { const r = A.applyResult(key, res, opp, coef); if (res === 'w') A.ledger('Vittoria online', 20); A.saveMe(); return { delta: r.delta, bonus: r.bonus, note: '' }; }
+    if (online) { const r = A.applyResult(key, res, opp, coef); if (res === 'w') A.ledger('Vittoria online', 20); const sn = settleStake(key, res); if (window.OP_TOUR) window.OP_TOUR(res); A.saveMe(); return { delta: r.delta, bonus: r.bonus, note: sn.trim() }; }
     if (res === 'w') { A.ledger('Vittoria contro bot', ocWin || 5); A.saveMe(); return { delta: null, note: '+' + (ocWin || 5) + ' OC. Contro i bot la FORZA non cambia.' }; }
     A.saveMe(); return { delta: null, note: 'Allenamento: la FORZA non cambia.' };
   }
@@ -118,6 +133,7 @@ window.OP_GAMES = function (A) {
   // ---------- pubblico ----------
   const core = { G, rng, hashN, norm, sleep, tween, bot, meInfo, ensure, seek, stopSeek, open, send, close, modeView, endBlock, settle, person, seg, LEVELS, MM, $ };
   G.acts.gseekoff = () => { stopSeek(); A.render(); };
+  G.acts.gstake = (v) => { MM.stk = +v || 0; A.render(); };
   G.routes.push(() => { if (MM.seek) stopSeek(); });
   G.peers.push(tryPair);
   if (!document.getElementById('opfx')) { const d = document.createElement('div'); d.innerHTML = '<svg id="opfx" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="chalkf" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter></svg>'; document.body.appendChild(d.firstChild); }
