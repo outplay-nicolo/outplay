@@ -101,7 +101,7 @@ window.OP_GAMES = function (A) {
     const s = MM.seek && MM.seek.g === o.key;
     const g = ensure(o.key);
     return '<div class="stack fade">' +
-      '<div><a class="lbl" href="#gioca">← Gioca</a><p class="lbl acc" style="margin:14px 0 0">' + o.kicker + '</p><h1 class="h-l" style="margin-top:4px;font-size:clamp(48px,15vw,72px)">' + o.title + '</h1><p class="sub">' + o.desc + '</p></div>' +
+      '<div><a class="lbl" href="' + ({ rigori: '#calcio', tiki: '#calcio', chie: '#calcio', sudoku: '#tavolo', parola: '#quizzone', anagrammi: '#quizzone' }[o.key] || '#gioca') + '">← ' + ({ rigori: 'Calcio', tiki: 'Calcio', chie: 'Calcio', sudoku: 'Giochi da tavolo', parola: 'Quiz', anagrammi: 'Quiz' }[o.key] || 'Gioca') + '</a><p class="lbl acc" style="margin:14px 0 0">' + o.kicker + '</p><h1 class="h-l" style="margin-top:4px;font-size:clamp(48px,15vw,72px)">' + o.title + '</h1><p class="sub">' + o.desc + '</p></div>' +
       (o.hero || '') +
       (o.sizes && o.sizes.length > 1 ? '<section class="stack" style="--g:8px"><p class="lbl">Squadre</p>' + seg(o.sizes.map((x) => [x, x + 'v' + x]), o.n, o.actN) + (o.n > 1 ? '<p class="muted" style="margin:8px 0 0">Online giochi in squadra solo con chi ha la tua stessa fazione.</p>' : '') + '</section>' : '') +
       '<section class="stack"><p class="lbl">Online · classificata</p>' +

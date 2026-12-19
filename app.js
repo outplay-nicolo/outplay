@@ -227,14 +227,15 @@
 
   function vHome() {
     const t = tierOf(me.forza), claimed = wallet.last === today();
-    const sec = [['#quiz', 'Quiz', 'Da 1v1 a 4v4', 1], ['#social', 'Social', S.peers.length ? S.peers.length + ' online ora' : 'Chat e fazioni', 1], ['#arcade', 'Arcade', 'In sviluppo', 0], ['#torneo', 'Torneo', 'Settimanale · montepremi', 1], ['#casino', 'Casino', 'Blackjack, roulette, corse, bet', 1], ['#creator', 'Creator', 'In sviluppo', 0]];
+    const sec = [['#tavolo', 'Giochi da tavolo', 'Tris, Sudoku e Calcio', 1], ['#quizzone', 'Quiz', 'Quiz, Parola, Anagrammi', 1], ['#casino', 'Casino', 'Blackjack, roulette, corse, bet', 1], ['#torneo', 'Torneo', 'Settimanale · montepremi', 1], ['#arcade', 'Arcade', 'In sviluppo', 0], ['#creator', 'Creator', 'In sviluppo', 0]];
     return '<div class="stack fade">' +
       '<section><p class="lbl acc">Stagione I · Arena live</p><h1 class="h-xl">Arena</h1><p class="sub">Rigori, Tiki-Taka-Toe, Chi è?, Parola, quiz e tris in tempo reale contro chi è online, oppure contro i bot.</p><div style="margin-top:18px">' + btn('Entra in scena', 'go', ' data-v="#gioca"') + '</div></section>' +
       '<section><a href="#profilo" class="row rule"><span class="lbl">Forza</span><span><b style="font:400 26px/1 var(--D)">' + fmt(me.forza) + '</b> <span class="acc" style="font-size:14px;text-transform:uppercase;letter-spacing:.1em">' + t.name + '</span></span></a>' +
       '<div class="row" style="border-bottom:1px solid var(--hl2);padding:11px 0"><div><p class="lbl" style="margin:0">Stipendio</p><p class="muted" style="margin:2px 0 0">' + (claimed ? 'Ritirato oggi · serie ' + wallet.dstreak + ' giorni' : 'Pronto da ritirare') + '</p></div>' +
       '<div class="row" style="gap:12px"><b style="font:400 24px/1 var(--D)">' + t.salary + ' <small class="muted" style="font-family:inherit">OC</small></b>' +
       (claimed ? '<span class="ghost" style="width:auto;height:44px;opacity:.5">Fatto</span>' : '<button class="btn c" style="width:auto;height:44px;font-size:16px" data-act="salary">Ritira</button>') + '</div></div></section>' +
-      '<nav class="list">' + sec.map((s, i) => '<a href="' + s[0] + '"><span class="n">' + String(i + 2).padStart(2, '0') + '</span><span class="t' + (s[3] ? '' : ' off') + '">' + s[1] + '</span><span class="h">' + esc(s[2]) + '</span></a>').join('') + '</nav>' +
+      socialCard() +
+      '<nav class="list">' + sec.map((s, i) => '<a href="' + s[0] + '"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><span class="t' + (s[3] ? '' : ' off') + '">' + s[1] + '</span><span class="h">' + esc(s[2]) + '</span></a>').join('') + '</nav>' +
       '</div>';
   }
 
@@ -243,10 +244,29 @@
   }
 
   // ---------- GIOCA: Tris ----------
+  // ---- categorie ----
+  const CATS = {
+    tavolo: { t: 'Giochi da tavolo', k: 'Logica e strategia', back: '#gioca', items: [['#tris', 'Tris', '1v1 · online o CPU'], ['#sudoku', 'Sudoku', '1v1 · sudoku del giorno'], ['#calcio', 'Calcio', 'Rigori, Tiki-Taka-Toe, Chi è?']] },
+    calcio: { t: 'Calcio', k: 'Giochi da tavolo', back: '#tavolo', items: [['#rigori', 'Rigori', '1v1 · porta a 6 settori'], ['#tiki', 'Tiki-Taka-Toe', '1v1 · lavagna tattica'], ['#chie', 'Chi è?', 'da 1v1 a 4v4 · carriere']] },
+    quizzone: { t: 'Quiz', k: 'Sapere e parole', back: '#gioca', items: [['#quiz', 'Quiz', 'da 1v1 a 4v4 · categorie'], ['#parola', 'Parola', '1v1 · parola del giorno'], ['#anagrammi', 'Anagrammi', 'da 1v1 a 4v4 · 7 lettere']] },
+  };
+  function vCat(key) {
+    const c = CATS[key];
+    return '<div class="stack fade"><div><a class="lbl" href="' + c.back + '">← ' + (c.back === '#tavolo' ? 'Giochi da tavolo' : 'Gioca') + '</a><p class="lbl acc" style="margin:14px 0 0">' + c.k + '</p><h1 class="h-xl" style="font-size:' + (c.t.length > 8 ? 'clamp(44px,13vw,72px);line-height:.95' : 'clamp(56px,17vw,92px)') + '">' + c.t + '</h1></div>' +
+      '<nav class="list">' + c.items.map((x, i) => '<a href="' + x[0] + '"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><span class="t">' + x[1] + '</span><span class="h">' + x[2] + '</span></a>').join('') + '</nav></div>';
+  }
+  function socialCard() {
+    subscribeChat();
+    const online = room ? S.peers.filter((p) => p.presence?.nick && !p.sameTab) : [];
+    const last = (S.chat || []).filter((m) => m.ch === 'all').slice(-2);
+    return '<a href="#social" class="so-hero"><div class="so-glow"></div><div class="row" style="align-items:flex-start"><div><p class="lbl acc" style="margin:0">Social</p><h2 class="so-h">' + (online.length ? online.length + ' online ora' : 'La piazza') + '</h2></div><span class="so-go">Entra →</span></div>' +
+      '<div class="so-avs">' + (online.length ? online.slice(0, 7).map((p, i) => '<span class="so-av" style="--i:' + i + '">' + av(p.presence.av, p.presence.fac, 44, p.presence.frame) + '<i></i></span>').join('') + (online.length > 7 ? '<span class="so-more">+' + (online.length - 7) + '</span>' : '') : '<span class="muted" style="font-size:13px">Nessuno online adesso: scrivi in chat e fatti trovare.</span>') + '</div>' +
+      (last.length ? '<div class="so-last">' + last.map((m) => '<p><b style="color:' + m.fac + '">' + esc(m.nick) + '</b> ' + esc(String(m.t || '').slice(0, 70)) + '</p>').join('') + '</div>' : '') + '</a>';
+  }
   function vGioca() {
     if (S.match) return vMatch();
     return '<div class="stack fade"><section><p class="lbl acc">Online o contro bot</p><h1 class="h-xl">Gioca</h1><p class="sub">' + (room ? ((n) => n === 1 ? '1 giocatore online ora.' : n + ' giocatori online ora.')(Math.max(0, S.peers.length - 1)) : 'Il gioco online si attiva aprendo OUTPLAY da claude.ai.') + '</p></section>' +
-      '<nav class="list">' + [{ href: '#tris', t: 'Tris', h: '1v1 · online o CPU' }, { href: '#quiz', t: 'Quiz', h: 'da 1v1 a 4v4' }].concat(GM.hub).map((x, i) => '<a href="' + x.href + '"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><span class="t">' + x.t + '</span><span class="h">' + x.h + '</span></a>').join('') + '</nav></div>';
+      '<nav class="list">' + [{ href: '#tavolo', t: 'Giochi da tavolo', h: 'Tris, Sudoku, Calcio' }, { href: '#quizzone', t: 'Quiz', h: 'Quiz, Parola, Anagrammi' }, { href: '#casino', t: 'Casino', h: 'Blackjack, roulette, corse, bet' }, { href: '#torneo', t: 'Torneo', h: 'settimanale · montepremi OC' }].map((x, i) => '<a href="' + x.href + '"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><span class="t">' + x.t + '</span><span class="h">' + x.h + '</span></a>').join('') + '</nav></div>';
   }
   function vTris() {
     if (S.match) return vMatch();
@@ -892,7 +912,7 @@
   const API = { get me() { return me; }, get wallet() { return wallet; }, get room() { return room; }, get db() { return db; }, get uid() { return uid; }, S, render, renderBg, toast, av, avatarSVG, esc, fmt, clamp, shuffle, btn, ledger, saveMe, applyResult, setPresence, pal, randomAvatar, today, tierOf };
   const GM = window.OP_GAMES ? window.OP_GAMES(API) : { views: {}, click: () => false, after() {}, busy: () => false, route() {}, presence: () => ({}), peers() {}, submit: () => false, input: () => false, key() {}, boardTabs: [], hub: [] };
   // ---------------- router e render ----------------
-  const VIEWS = { home: vHome, gioca: vGioca, tris: vTris, quiz: vQuiz, classifica: vClassifica, shop: vShop, profilo: vProfilo, avatar: vAvatar, social: vSocial,
+  const VIEWS = { tavolo: () => vCat('tavolo'), calcio: () => vCat('calcio'), quizzone: () => vCat('quizzone'), home: vHome, gioca: vGioca, tris: vTris, quiz: vQuiz, classifica: vClassifica, shop: vShop, profilo: vProfilo, avatar: vAvatar, social: vSocial,
     arcade: () => vSoon('Arcade', 'Centinaia di giochi rapidi a modelli: riflessi, memoria, precisione. Arrivano qui.'), casino: () => vSoon('Casino', 'Resta spento finché non c’è un parere legale. Userà solo Casino Coins gratuiti, mai soldi veri.'),
     bet: () => vSoon('Bet', 'Pronostici con punti gratuiti, quote simulate, nessun premio in denaro.'), creator: () => vSoon('Creator', 'Crea quiz e sfide: chi li gioca ti fa guadagnare OUTCOIN.') };
   Object.assign(VIEWS, GM.views);
