@@ -254,3 +254,103 @@
 .ho-row .bt-o{width:64px;flex:none}
 .ho-st{min-width:44px;height:34px;background:#1A1A1A;border:1px solid #2A2A2A;color:var(--ink);font:400 15px/1 var(--D)}
 .ho-st.on{background:var(--f);border-color:var(--f);color:var(--fo)}
+/* Passpartout */
+.pp-btn{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 22%,#0E0E0E),#0E0E0E 70%);border:1px solid var(--pc);color:var(--ink);text-align:left;overflow:hidden;transition:transform .15s,filter .2s}
+.pp-btn svg{color:var(--pc);flex:none;filter:drop-shadow(0 0 6px var(--pc))}
+.pp-btn .pp-bt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pp-btn b{font:400 19px/1 var(--D);letter-spacing:.03em;text-transform:uppercase}
+.pp-btn small{font-size:12px;color:var(--ink2)}
+.pp-btn em{position:absolute;right:10px;top:7px;font:600 9px/1 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.2em;font-style:normal;color:var(--pc);opacity:.8}
+.pp-btn.ready{animation:pppulse 2.4s ease-in-out infinite}
+.pp-btn.ready::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);transform:translateX(-100%);animation:ppshine 3.2s ease-in-out infinite}
+.pp-btn.ready:active{transform:scale(.97)}
+.pp-btn.used{filter:grayscale(1) brightness(.6)}
+.pp-btn.wait,.pp-btn.auto{opacity:.75}
+.pp-btn.armed{animation:pparm 1.2s ease-in-out infinite}
+@keyframes pppulse{50%{box-shadow:0 0 18px -4px var(--pc)}}
+@keyframes ppshine{60%,100%{transform:translateX(100%)}}
+@keyframes pparm{50%{border-style:dashed;box-shadow:inset 0 0 16px -6px var(--pc)}}
+.pp-ov{position:fixed;inset:0;z-index:90;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--pc) 34%,transparent),rgba(0,0,0,.82) 62%);animation:ppfade .25s ease-out both}
+.pp-ov.out{animation:ppfadeout .4s ease-in both}
+@keyframes ppfade{from{opacity:0}}@keyframes ppfadeout{to{opacity:0}}
+.pp-ring{position:absolute;left:50%;top:50%;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:2px solid var(--pc);animation:ppring .9s cubic-bezier(.2,.7,.2,1) both}
+.pp-ring.r2{animation-delay:.15s;border-width:1px}
+@keyframes ppring{from{transform:scale(.2);opacity:1}to{transform:scale(4.2);opacity:0}}
+.pp-parts{position:absolute;left:50%;top:50%}
+.pp-parts i{position:absolute;width:var(--sz);height:var(--sz);border-radius:50%;background:var(--pc);box-shadow:0 0 10px var(--pc);animation:pppart .9s var(--dl) cubic-bezier(.15,.7,.3,1) both}
+@keyframes pppart{from{transform:translate(0,0) scale(1.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+.pp-core{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:0 24px}
+.pp-gl{color:var(--pc);filter:drop-shadow(0 0 18px var(--pc))}
+.pp-gl *{stroke-dasharray:80;stroke-dashoffset:80;animation:ppdraw .7s .05s cubic-bezier(.6,0,.3,1) forwards}
+@keyframes ppdraw{to{stroke-dashoffset:0}}
+.pp-ov .pp-gl{animation:ppgl .9s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ppgl{from{transform:scale(.3) rotate(-25deg)}}
+.pp-who{margin:4px 0 0;font:600 11px/1 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--pc);animation:ppup .5s .2s both}
+.pp-nm{margin:0;font:400 clamp(40px,13vw,64px)/.95 var(--D);text-transform:uppercase;color:#F4F1E8;text-shadow:0 0 30px var(--pc);animation:ppslam .55s .25s cubic-bezier(.2,1.6,.4,1) both}
+.pp-sub{margin:4px 0 0;max-width:320px;font-size:15px;color:#E8E4D8;animation:ppup .5s .45s both}
+@keyframes ppslam{from{transform:scale(1.8);opacity:0;letter-spacing:.3em}}
+@keyframes ppup{from{transform:translateY(10px);opacity:0}}
+.pp-bn{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 64px);z-index:89;display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(10,10,10,.94);border:1px solid var(--pc,#555);border-left-width:4px;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 24px -8px var(--pc,#000);animation:ppbn .45s cubic-bezier(.2,1.3,.4,1) both;pointer-events:none}
+.pp-bn.out{animation:ppbnout .4s ease-in both}
+.pp-bn svg{color:var(--pc);flex:none}
+.pp-bn div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pp-bn small{font:600 10px/1 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--pc)}
+.pp-bn b{font:400 20px/1.05 var(--D);text-transform:uppercase}
+.pp-bn span{font-size:12px;color:var(--ink2)}
+.pp-bn.fz{border-color:#888;justify-content:center}
+@keyframes ppbn{from{transform:translateY(-140%)}}@keyframes ppbnout{to{transform:translateY(-140%);opacity:0}}
+.pp-glitch{animation:ppglitch .18s steps(2) infinite}
+@keyframes ppglitch{0%{transform:translate(2px,-1px) skewX(2deg);filter:hue-rotate(60deg) contrast(1.4)}50%{transform:translate(-3px,1px);filter:hue-rotate(-40deg) saturate(2)}100%{transform:none;filter:none}}
+.pp-shake{animation:pfshake .45s}
+.pp-pick{position:fixed;inset:0;z-index:91;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.8);animation:ppfade .2s both}
+.pp-pk{width:100%;max-width:420px;display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}
+.pp-pk button[data-f]:not(.ghost){display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto;column-gap:10px;padding:10px 12px;text-align:left;background:#121212;border:1px solid var(--pc);color:var(--ink)}
+.pp-pk svg{grid-row:span 2;color:var(--pc);align-self:center}
+.pp-pk b{font:400 17px/1 var(--D);text-transform:uppercase}.pp-pk small{font-size:12px;color:var(--ink2)}
+/* scheda */
+.pp-card{position:relative;padding:22px 18px 18px;border:1px solid var(--pc);background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--pc) 26%,#0B0B0B),#0B0B0B 70%);overflow:hidden}
+.pp-card::before{content:'';position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 70%,color-mix(in srgb,var(--pc) 45%,transparent) 80%,transparent 90%);animation:ppspin 6s linear infinite;opacity:.5}
+.pp-card>*{position:relative}
+.pp-card h2{margin:6px 0 4px;font:400 clamp(40px,12vw,58px)/.95 var(--D);text-transform:uppercase;text-shadow:0 0 24px color-mix(in srgb,var(--pc) 60%,transparent)}
+.pp-cd{margin:0;font-size:16px;color:#ECE8DC}
+.pp-cg{display:flex;justify-content:center;margin-bottom:8px}
+.pp-card:not(.big) .pp-cg{justify-content:flex-start}
+@keyframes ppspin{to{transform:rotate(1turn)}}
+.pp-how{display:flex;flex-direction:column;gap:6px}
+.pp-how p:not(.lbl){margin:0;padding:8px 10px;background:#121212;border-left:2px solid var(--pc,var(--f));font-size:14px}
+.pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pp-mini{display:flex;flex-direction:column;gap:3px;padding:9px 10px;background:#111;border:1px solid #222}
+.pp-mini.me{border-color:var(--pc);box-shadow:0 0 14px -6px var(--pc)}
+.pp-mini i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.pp-mini b{font:400 15px/1 var(--D);text-transform:uppercase}.pp-mini small{font-size:11px;color:var(--ink3);line-height:1.3}
+.pp-rev{position:fixed;inset:0;z-index:95;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 20px 32px;background:#060606;animation:ppfade .4s both}
+.pp-rev.out{animation:ppfadeout .45s both}
+.pp-rbg{position:fixed;inset:0;background:radial-gradient(80% 60% at 50% 30%,color-mix(in srgb,var(--pc) 22%,transparent),transparent 70%);animation:ppbreath 5s ease-in-out infinite;pointer-events:none}
+@keyframes ppbreath{50%{opacity:.55;transform:scale(1.1)}}
+.pp-r1,.pp-r2{position:relative;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.pp-r1{min-height:80vh;justify-content:center}
+.pp-r1 h1{margin:0;font:400 clamp(48px,15vw,76px)/.92 var(--D);text-transform:uppercase;animation:ppup .7s .1s both}
+.pp-r1 .sub{animation:ppup .7s .35s both}.pp-r1 .btn{animation:ppup .7s .6s both}.pp-r1 .lbl{animation:ppup .6s both}
+.pp-r1.out{animation:ppfadeout .4s both}
+.pp-r2 .pp-card{animation:ppcard .9s cubic-bezier(.2,1.2,.3,1) both}
+.pp-r2 .pp-how{animation:ppup .6s .7s both}.pp-r2 .btn{animation:ppup .6s 1s both}.pp-r2>.muted{animation:ppup .6s .85s both}
+.pp-r2 .pp-parts{position:absolute;left:50%;top:140px;z-index:2;pointer-events:none}
+@keyframes ppcard{from{transform:scale(.6) rotateX(50deg);opacity:0;filter:blur(8px)}}
+/* intro */
+.pp-intro{position:fixed;inset:0;z-index:96;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#050505;overflow:hidden}
+.pp-intro.out{animation:ppfadeout .5s both}
+.pi-sweep{position:absolute;inset:-50%;background:conic-gradient(from 200deg,transparent 0 60%,color-mix(in srgb,var(--pc) 50%,transparent) 75%,transparent 85%);animation:ppspin 2.4s cubic-bezier(.5,0,.3,1) both;opacity:.7}
+.pi-logo{position:relative;animation:pilogo 1.2s cubic-bezier(.2,1.3,.3,1) both}
+@keyframes pilogo{from{transform:scale(.2) rotate(-90deg);opacity:0;filter:blur(10px)}}
+.pi-k{position:relative;margin:8px 0 0;font:600 12px/1 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.35em;text-transform:uppercase;color:var(--pc);animation:ppup .6s .8s both}
+.pi-n{position:relative;margin:0;font:400 clamp(52px,17vw,90px)/.9 var(--D);text-transform:uppercase;animation:ppslam .7s 1s cubic-bezier(.2,1.5,.4,1) both}
+.pi-bar{position:relative;width:140px;height:2px;margin-top:14px;background:#1E1E1E;overflow:hidden;animation:ppup .4s 1.2s both}
+.pi-bar i{position:absolute;inset:0;background:var(--pc);transform-origin:left;animation:pibar 1.2s 1.3s ease-in-out both}
+@keyframes pibar{from{transform:scaleX(0)}}
+.pp-gone{opacity:.18;filter:grayscale(1);transform:scale(.97);transition:all .5s cubic-bezier(.2,1,.3,1);text-decoration:line-through}
+.pp-scr button{animation:ppwob .5s ease-in-out 2}
+@keyframes ppwob{25%{transform:translateX(-6px) rotate(-.6deg)}75%{transform:translateX(6px) rotate(.6deg)}}
+.pp-frz{filter:saturate(.3) brightness(.8)}
+.pp-ice{position:absolute;inset:-4px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(170,220,255,.28),rgba(120,170,230,.12));border:1px solid rgba(190,230,255,.6);backdrop-filter:blur(2px);animation:ppfade .3s both;box-shadow:inset 0 0 40px rgba(200,240,255,.35)}
+.pp-ice b{font:400 34px/1 var(--D);letter-spacing:.2em;color:#E6F6FF;text-shadow:0 0 14px #9BD8FF}
+.pp-peek{display:flex;gap:2px;animation:ppup .3s both}

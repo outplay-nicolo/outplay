@@ -161,7 +161,7 @@
   function saveMe() {
     me.at = Date.now();
     const pub = { nick: me.nick, fac: me.fac, forza: me.forza, games: me.games, av: me.av, bio: me.bio, frame: me.frame, at: me.at, tier: tierOf(me.forza).key };
-    const priv = { born: me.born, qr: me.qr, seen: me.seen, aura: me.aura, facCh: me.facCh, wallet };
+    const priv = { pps: me.ppSeen ? 1 : 0, born: me.born, qr: me.qr, seen: me.seen, aura: me.aura, facCh: me.facCh, wallet };
     LS.set('me', me); LS.set('wallet', wallet);
     if (!db) return;
     saving = saving.then(() => Promise.all([db.doc('players/' + uid).set(pub), db.doc('data/users/' + uid + '/state').set(priv)])).catch(() => toast('Salvataggio online non riuscito: riprovo alla prossima azione'));
@@ -462,17 +462,66 @@
     const ans = {}; Object.keys(o.players).forEach((id) => { ans[id] = Array(QN).fill(null); });
     S.quiz = Object.assign({}, S.quiz && S.quiz.phase === 'wait' ? { room: S.quiz.room, name: S.quiz.name } : {}, o, { qs: expandQ(o.cat, o.list), idx: 0, t0: Date.now(), T: timeFor(o.lvl), ans, fb: null, phase: 'play', done: false });
     location.hash !== '#quiz' && (location.hash = '#quiz');
+    quizPP(S.quiz);
     render(); tickQuiz(); scheduleBots();
   }
+  // ---- Passpartout nel quiz ----
+  function quizPP(z) {
+    const P = window.OP_PPC; if (!P) return;
+    const mine = z.players[z.myId].team, other = mine === 'a' ? 'b' : 'a';
+    const opps = Object.values(z.players).filter((p) => p.team === other), mates = Object.entries(z.players).filter(([id, p]) => p.team === mine && id !== z.myId).map(([, p]) => p);
+    Object.assign(z, { ext: 0, extNext: 0, frz: 0, elim: new Set(), elimNext: 0, elimLvl: 0, peek: null, scr: null, botLag: 0, botDumb: 0, ppAdd: 0, retry: null, oppPick: {} });
+    const x = P.ctx({
+      key: 'quiz', online: z.mode === 'online', me: { fac: me.fac, nick: me.nick }, opps, mates,
+      phase: () => (z.idx + (z.ans[z.myId][z.idx] != null ? 1 : 0)) / QN,
+      behind: () => teamScore(z, mine) < teamScore(z, other),
+      can: () => z.phase === 'play' && z.ans[z.myId][z.idx] == null,
+      say: (pw, k) => quizSay(pw, k),
+      send: (d) => z.room && z.room.emit('qpp', d).catch(() => {}),
+      hook: {
+        time(who, s, rep) { if (who === 'me') { z.ext += s; if (rep > 1) z.extNext = s; } else { z.botLag += Math.max(0, -s); } },
+        freeze(who, s) { if (who === 'me') { z.frz = Date.now() + s * 1000; render(); setTimeout(() => S.quiz === z && render(), s * 1000 + 50); } else z.botLag += s; },
+        hint(lvl, rep) { qElim(z, lvl); if (rep > 1) { z.elimNext = rep - 1; z.elimLvl = lvl; } render(); },
+        peek(lvl, rep) { z.peek = { lvl, left: rep, k: z.idx }; render(); },
+        scramble(who) { if (who === 'me') { z.scr = z.idx; render(); } else z.botDumb += 0.3; },
+        glitch(who, s) { if (who !== 'me') z.botLag += s; },
+        now(who, f) { if (who === 'me') z.ppAdd += Math.round(100 * f); },
+        undo() { z.retry = { keep: 1 }; },
+      },
+    });
+    z.pp = x; P.use(x);
+  }
+  function quizSay(pw, k) {
+    const p = window.OP_PPC.scale(pw.p, k || 1), f = pw.f;
+    if (f === 'tempo') return [p.me && '+' + p.me + ' s su questa domanda', p.opp && '−' + p.opp + ' s agli avversari', p.frz && 'avversari bloccati ' + p.frz + ' s'].filter(Boolean).join(', ') + (p.rep > 1 ? ', anche alla prossima' : '');
+    if (f === 'bonus') return p.now ? '+' + Math.round(100 * p.v) + ' punti subito' : p.floor ? 'se sbagli prendi ' + Math.round(100 * p.v) + ' punti' : '+' + Math.round(100 * p.v) + '% sulla prossima giusta' + (p.rep > 1 ? ' (×' + p.rep + ')' : '');
+    if (f === 'indizio') return 'elimina ' + Math.min(2, p.lvl) + ' risposte sbagliate' + (p.rep > 1 ? ' ora e alla prossima' : '');
+    if (f === 'scudo') return p.blk ? 'la prossima giusta avversaria vale ' + Math.round(100 * (1 - p.blk)) + '%' : 'se sbagli prendi comunque ' + Math.round(100 * (p.v || 0.6 * p.err)) + ' punti';
+    if (f === 'doppio') return 'la prossima domanda vale ×' + p.x + (p.risk ? ', se sbagli perdi punti' : '');
+    if (f === 'chance') return 'se sbagli puoi riprovare (' + Math.round(100 * Math.min(1.3, p.keep)) + '% dei punti)';
+    if (f === 'occhio') return 'vedi cosa rispondono gli avversari';
+    if (f === 'sabot') return p.cut ? 'la prossima giusta avversaria vale ' + Math.round(100 * (1 - p.cut)) + '%' : 'risposte mescolate e −' + (p.opp || p.glitch || 0) + ' s agli avversari';
+    return pw.desc;
+  }
+  function qElim(z, lvl) { const q = z.qs[z.idx]; const wrong = q.opts.map((o, i) => (o === q.right || z.elim.has(i) ? -1 : i)).filter((i) => i >= 0); shuffle(wrong).slice(0, Math.min(2, lvl)).forEach((i) => z.elim.add(i)); }
   function scheduleBots() {
     const z = S.quiz; if (!z || z.phase !== 'play') return;
     const idx = z.idx;
+    if (z.pp && z.mode === 'bot') { const foe = Object.values(z.players).find((p) => p.bot && p.team !== z.players[z.myId].team); if (foe) setTimeout(() => S.quiz === z && z.idx === idx && window.OP_PPC.botTick(z.pp, foe.fac, foe.nick), 1500 + Math.random() * 3000); }
     Object.entries(z.players).forEach(([id, p]) => {
       if (!p.bot) return;
       const q = z.qs[idx], hardness = (q.l - 1) * 0.07;
-      const ok = Math.random() < clamp(p.bot - hardness, 0.1, 0.95);
-      const t = z.T * (0.25 + Math.random() * 0.6);
-      setTimeout(() => { const zz = S.quiz; if (zz !== z || zz.idx !== idx || zz.ans[id][idx] != null) return; zz.ans[id][idx] = ok ? 100 + Math.round(50 * (1 - t / z.T)) : 0; if (allIn()) nextQ(); else renderBg(); }, t * 1000);
+      const mine = z.players[z.myId].team, foe = p.team !== mine;
+      const ok = Math.random() < clamp(p.bot - hardness - (foe ? z.botDumb || 0 : 0), 0.1, 0.95);
+      const t = Math.min(z.T - 0.3, z.T * (0.25 + Math.random() * 0.6) + (foe ? z.botLag || 0 : 0));
+      const wrongs = q.opts.map((o, i) => (o === q.right ? -1 : i)).filter((i) => i >= 0), pick = ok ? q.opts.indexOf(q.right) : wrongs[Math.floor(Math.random() * wrongs.length)];
+      setTimeout(() => {
+        const zz = S.quiz; if (zz !== z || zz.idx !== idx || zz.ans[id][idx] != null) return;
+        let pts = ok ? 100 + Math.round(50 * (1 - t / z.T)) : 0;
+        if (z.pp && foe) { if (ok) pts = window.OP_PPC.good(z.pp, 'them', pts, t < z.T / 2); else { const r = window.OP_PPC.bad(z.pp, 'them'); pts = r.retry ? Math.round(80 * r.keep) : Math.round(100 * (r.give || 0.6 * r.forgive) - 100 * r.penalty); } }
+        zz.ans[id][idx] = pts; zz.oppPick[id] = pick;
+        if (allIn()) nextQ(); else renderBg();
+      }, t * 1000);
     });
   }
   let qTimer = 0;
@@ -480,21 +529,30 @@
     clearInterval(qTimer);
     qTimer = setInterval(() => {
       const z = S.quiz; if (!z || z.phase !== 'play') return;
-      const left = z.T - (Date.now() - z.t0) / 1000;
+      const left = z.T + (z.ext || 0) - (Date.now() - z.t0) / 1000;
       const ring = $('#qring'), num = $('#qnum');
       if (left <= 0) { if (z.ans[z.myId][z.idx] == null) answer(-1); else nextQ(); return; }
-      if (ring) { const c = 2 * Math.PI * 52; ring.setAttribute('stroke-dasharray', (c * left / z.T) + ' ' + c); ring.setAttribute('stroke', left < 5 ? '#E5484D' : 'var(--f)'); }
+      if (z.pp && !z.pp.used) window.OP_PPC.auto(z.pp);
+      if (ring) { const c = 2 * Math.PI * 52; ring.setAttribute('stroke-dasharray', (c * Math.min(1, left / z.T)) + ' ' + c); ring.setAttribute('stroke', left < 5 ? '#E5484D' : 'var(--f)'); }
       if (num) num.textContent = String(Math.ceil(left)).padStart(2, '0');
     }, 100);
   }
   const allIn = () => { const z = S.quiz; return Object.values(z.ans).every((a) => a[z.idx] != null); };
   function answer(ai) {
     const z = S.quiz; if (!z || z.phase !== 'play' || z.ans[z.myId][z.idx] != null) return;
+    if (z.frz && Date.now() < z.frz && ai >= 0) return toast('Sei congelato!');
     const q = z.qs[z.idx], t = (Date.now() - z.t0) / 1000;
     const ok = ai >= 0 && q.opts[ai] === q.right;
-    const pts = ok ? 100 + Math.round(50 * clamp((z.T - t) / z.T, 0, 1)) : 0;
+    let pts = ok ? 100 + Math.round(50 * clamp((z.T + (z.ext || 0) - t) / (z.T + (z.ext || 0)), 0, 1)) : 0;
+    const P = window.OP_PPC;
+    if (P && z.pp) {
+      if (ok) { pts = P.good(z.pp, 'me', pts, t < z.T / 2); if (z.retry) { pts = Math.round(pts * z.retry.keep); z.retry = null; } }
+      else if (z.retry) { z.retry = null; }
+      else { const r = P.bad(z.pp, 'me'); if (r.retry && ai >= 0) { z.retry = { keep: r.keep }; z.elim.add(ai); toast('Seconda chance: riprova!'); render(); return; } pts = Math.round(100 * (r.give || 0.6 * r.forgive) - 100 * r.penalty); if (r.forgive || r.give) toast('Scudo: +' + pts + ' punti'); }
+      pts += z.ppAdd || 0; z.ppAdd = 0;
+    }
     z.ans[z.myId][z.idx] = pts; z.fb = { ai, ok };
-    if (z.mode === 'online') z.room?.emit('qans', { k: z.idx, p: pts }).catch(() => {});
+    if (z.mode === 'online') z.room?.emit('qans', { k: z.idx, p: pts, a: ai }).catch(() => {});
     render();
     if (allIn()) nextQ();
   }
@@ -507,6 +565,9 @@
       z.adv = false; if (S.quiz !== z) return;
       Object.values(z.ans).forEach((a) => { if (a[z.idx] == null) a[z.idx] = 0; });
       z.idx++; z.fb = null; z.t0 = Date.now();
+      z.ext = z.extNext || 0; z.extNext = 0; z.elim = new Set(); z.oppPick = {}; z.retry = null;
+      if (z.peek && --z.peek.left <= 0) z.peek = null; else if (z.peek) z.peek.k = z.idx;
+      if (z.idx < QN && z.elimNext > 0) { z.elimNext--; qElim(z, z.elimLvl); }
       if (z.idx >= QN) { finishQuiz(); return; }
       render(); scheduleBots();
     }, 1400);
@@ -585,8 +646,15 @@
       r.on('qans', (msg) => {
         const zz = S.quiz; if (!zz || zz.name !== name || msg.sameTab || !zz.ans || !zz.ans[msg.peer]) return;
         const d = msg.data || {}, k = +d.k; if (!(k >= 0 && k < QN) || zz.ans[msg.peer][k] != null) return;
-        zz.ans[msg.peer][k] = clamp(+d.p || 0, 0, 150);
+        zz.ans[msg.peer][k] = clamp(+d.p || 0, -150, 600); if (d.a != null) zz.oppPick[msg.peer] = +d.a;
         if (zz.phase === 'play' && k === zz.idx && allIn()) nextQ(); else renderBg();
+      });
+      r.on('qpp', (msg) => {
+        const zz = S.quiz; if (!zz || zz.name !== name || msg.sameTab || !zz.pp) return;
+        const d = msg.data || {}, who = zz.players[msg.peer]; if (!who) return;
+        if (who.team === zz.players[zz.myId].team) return; // compagni: solo i loro effetti
+        if (d.t === 'ppnull') window.OP_PPC.nulled(zz.pp); else window.OP_PPC.incoming(zz.pp, d, who.nick);
+        renderBg();
       });
       r.onPeers((ch) => {
         const zz = S.quiz; if (!zz || zz.name !== name) return;
@@ -622,11 +690,12 @@
       '<div class="row" style="justify-content:flex-start;gap:20px"><div style="position:relative;width:110px;height:110px;flex:none"><svg width="110" height="110" viewBox="0 0 118 118" aria-hidden="true"><circle cx="59" cy="59" r="52" fill="none" stroke="#1E1E1E" stroke-width="8"/><circle id="qring" cx="59" cy="59" r="52" fill="none" stroke="var(--f)" stroke-width="8" stroke-dasharray="' + c + ' ' + c + '" transform="rotate(-90 59 59)"/></svg><div id="qnum" style="position:absolute;inset:0;display:grid;place-items:center;font:400 46px/1 var(--D)">' + String(Math.ceil(z.T)).padStart(2, '0') + '</div></div>' +
       '<p class="muted" style="margin:0">' + (reveal ? (mine > 0 ? 'Giusta: +' + mine + ' punti. Aspetto gli altri…' : 'Sbagliata. Aspetto gli altri…') : 'Domanda di livello ' + LVL[q.l].toLowerCase() + '. Giusta vale 100, più fino a 50 per la velocità.') + '</p></div>' +
       '<h1 style="font:400 30px/1.12 var(--D);text-transform:uppercase;margin:0">' + esc(q.q) + '</h1>' +
-      '<div style="display:flex;flex-direction:column;gap:10px">' + q.opts.map((o, i) => {
-        const right = o === q.right, chosen = fb && fb.ai === i;
+      '<div class="' + (z.scr === z.idx ? 'pp-scr ' : '') + (z.frz && Date.now() < z.frz ? 'pp-frz' : '') + '" style="display:flex;flex-direction:column;gap:10px;position:relative">' + (z.scr === z.idx ? shuffle(q.opts.map((o, i) => i)) : q.opts.map((o, i) => i)).map((i) => {
+        const o = q.opts[i], right = o === q.right, chosen = fb && fb.ai === i, gone = z.elim && z.elim.has(i);
         const st = reveal && right ? 'background:var(--f);color:var(--fo);border-color:var(--fe)' : chosen ? 'border-color:#E5484D' : '';
-        return '<button data-act="ans" data-v="' + i + '" ' + (reveal ? 'disabled' : '') + ' style="min-height:54px;display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--s1);border:1px solid var(--hl2);text-align:left;font-size:17px;font-weight:600;' + st + '"><span style="font:400 18px var(--D);' + (reveal && right ? '' : 'color:var(--ft)') + '">' + 'ABCD'[i] + '</span><span style="flex:1">' + esc(o) + '</span>' + (reveal && right ? '<span style="font-size:12px;letter-spacing:.12em">GIUSTA</span>' : '') + '</button>';
-      }).join('') + '</div></div>';
+        const pk = z.peek && z.peek.k === z.idx ? Object.entries(z.oppPick || {}).filter(([id, a]) => a === i && z.players[id] && z.players[id].team !== z.players[z.myId].team).map(([id]) => av(z.players[id].av, z.players[id].fac, 22, '')).join('') : '';
+        return '<button class="' + (gone ? 'pp-gone' : '') + '" data-act="ans" data-v="' + i + '" ' + (reveal || gone ? 'disabled' : '') + ' style="min-height:54px;display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--s1);border:1px solid var(--hl2);text-align:left;font-size:17px;font-weight:600;' + st + '"><span style="font:400 18px var(--D);' + (reveal && right ? '' : 'color:var(--ft)') + '">' + 'ABCD'[i] + '</span><span style="flex:1">' + esc(o) + '</span>' + (pk ? '<span class="pp-peek">' + pk + '</span>' : '') + (reveal && right ? '<span style="font-size:12px;letter-spacing:.12em">GIUSTA</span>' : '') + '</button>';
+      }).join('') + (z.frz && Date.now() < z.frz ? '<div class="pp-ice"><b>CONGELATO</b></div>' : '') + '</div>' + (z.pp ? window.OP_PPC.btn(z.pp) : '') + '</div>';
   }
   function vQuizEnd() {
     const z = S.quiz, title = z.res === 'w' ? 'Vittoria' : z.res === 'l' ? 'Sconfitta' : 'Pareggio';
@@ -700,6 +769,7 @@
       '<section><div class="row"><span class="lbl" style="letter-spacing:.14em">Pellicola · serie migliore ' + best + '</span><span class="acc" style="font-size:13px">bonus ogni 5</span></div><div style="display:flex;gap:4px;background:#141414;padding:6px 4px;margin-top:10px">' + frames.map((f) => '<div style="flex:1;height:26px;background:#262626;position:relative"><div style="position:absolute;inset:0 auto 0 0;width:' + (f * 100) + '%;background:var(--f)"></div></div>').join('') + '</div></section>' +
       '<section><p class="lbl">Forza per gioco</p>' + [['Tris', me.games.tris], ['Quiz', me.games.quiz]].map(([n, g]) => '<div class="row" style="height:44px;border-bottom:1px solid #1C1C1C"><span style="font:400 21px/1 var(--D);text-transform:uppercase">' + n + '</span><span style="font-weight:600">' + (g.f > 0 ? '+' : '') + g.f + ' <span class="muted" style="font-size:12px;font-weight:400">' + g.w + 'V · ' + g.l + 'S · bonus ' + g.bonus + '</span></span></div>').join('') +
       Object.entries(D.QUIZ).map(([k, c]) => me.qr[k] ? '<div class="row" style="height:38px;border-bottom:1px solid #1C1C1C"><span class="muted">Quiz · ' + c.name + '</span><span class="acc" style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.1em">Liv. ' + LVL[catLevel(k)] + '</span></div>' : '').join('') + '</section>' +
+      (window.OP_PPUI ? '<a href="#passpartout" style="display:block">' + window.OP_PPUI.card(window.OP_PPUI.of(me.fac)) + '</a>' : '') +
       '<div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><a class="ghost" href="#avatar">Modifica avatar</a><a class="ghost" href="#shop">Shop</a></div>' +
       '<section class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><h2 class="h-m">Dati pubblici</h2><form id="pform" class="stack" style="--x:0"><label class="field"><span class="lbl">Nickname</span><input class="in1" id="pNick" maxlength="16" value="' + esc(me.nick) + '"></label><label class="field"><span class="lbl">Bio</span><textarea class="in1" id="pBio" rows="3" maxlength="200" placeholder="Due righe su di te">' + esc(me.bio) + '</textarea></label><button class="btn c" type="submit">Salva</button></form></section>' +
       '<section id="fazione" class="stack" style="border-top:1px solid var(--hl);padding-top:22px"><div class="row"><h2 class="h-m">Fazione</h2><span class="lbl" style="font-size:12px">' + (canFac ? '1 cambio disponibile' : 'Cambio già usato') + '</span></div><p class="muted">Tocca un colore per vedere l’anteprima. Logo, pulsanti e aura cambiano subito.</p>' +
@@ -865,11 +935,11 @@
           if (sb) sb.disabled = false;
           if (!r.ok) return toast(r.err === 'preso' ? 'Nickname già preso: scegline un altro' : 'Non riesco a creare l’account, riprova');
           S.acc = { ok: true, anon: false, name: nick.toLowerCase() };
-          me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render();
-        });
+          me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render(); welcome();
+        }).catch(() => { if (sb) sb.disabled = false; toast('Non riesco a creare l’account, riprova'); });
         return;
       }
-      me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render(); return;
+      me.nick = nick; me.born = born; me.fac = fac; S.pendingFac = null; applyTheme(fac, me.aura); saveMe(); setPresence(); location.hash = '#home'; render(); welcome(); return;
     }
     if (e.target.id === 'lform') {
       const nick = $('#lNick').value.trim(), pass = $('#lPass').value; if (!nick || !pass || !window.OP_AUTH) return;
@@ -892,6 +962,8 @@
   $('#avTop').addEventListener('click', () => { location.hash = '#profilo'; });
 
   // ---------------- avvio ----------------
+  function welcome() { const U = window.OP_PPUI; if (!U) return; U.intro(me.nick, me.fac, logo(me.fac, 130), () => setTimeout(showPP, 700)); }
+  function showPP() { const U = window.OP_PPUI; if (!U || me.ppSeen || S.ppOpen) return; S.ppOpen = true; U.reveal(me.fac, () => { S.ppOpen = false; me.ppSeen = 1; saveMe(); }); }
   function confirmLogout() { if (S.outArm && Date.now() - S.outArm < 4000) return true; S.outArm = Date.now(); toast('Tocca di nuovo Esci per confermare'); return false; }
   async function boot() {
     me = Object.assign(newMe(), LS.get('me') || {});
@@ -909,11 +981,12 @@
         uid = await user.id();
         const [ps, ss] = await Promise.all([db.doc('players/' + uid).get(), db.doc('data/users/' + uid + '/state').get()]);
         if (ps.exists) { const d = ps.data(); me = Object.assign(newMe(), me, { nick: d.nick, fac: d.fac, forza: d.forza, games: Object.assign(newMe().games, d.games), av: d.av || me.av, bio: d.bio || '', frame: d.frame || '' }); }
-        if (ss.exists) { const d = ss.data(); Object.assign(me, { born: d.born || me.born, qr: d.qr || {}, seen: d.seen || {}, aura: d.aura || 'soft', facCh: d.facCh || 0 }); if (d.wallet) wallet = Object.assign(newWallet(), d.wallet); }
+        if (ss.exists) { const d = ss.data(); Object.assign(me, { ppSeen: d.pps || me.ppSeen || 0, born: d.born || me.born, qr: d.qr || {}, seen: d.seen || {}, aura: d.aura || 'soft', facCh: d.facCh || 0 }); if (d.wallet) wallet = Object.assign(newWallet(), d.wallet); }
         else if (me.nick) saveMe();
         const played = me.games.tris.w + me.games.tris.l + (me.games.tris.d || 0) + me.games.quiz.w + me.games.quiz.l;
         if (!played && me.forza === 100) { me.forza = 99; if (me.nick) saveMe(); }
         applyTheme(me.fac || DEFAULT_FAC, me.aura); render();
+        if (me.nick && me.fac && !me.ppSeen) setTimeout(showPP, 1200);
       } catch (e) { db = null; toast('Uso il salvataggio locale: online non disponibile'); }
     } else db = null;
     if (db && window.OP_AUTH) { try { S.acc = await window.OP_AUTH.state(); if (S.view === 'profilo' || !me.nick) render(); } catch (e) { S.acc = null; } }
