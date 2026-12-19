@@ -177,8 +177,8 @@ window.OPG.reg(function (A, C) {
     if (!d) return '<p class="muted">Carico le partite…</p>';
     const fx = d.fx.filter((m) => kot(m) > Date.now() - 36 * 3600e3);
     const days = {}; fx.forEach((m) => { const k = fmtD(kot(m)); (days[k] = days[k] || []).push(m); });
-    const upd = (liveList(lg).length ? '<b style="color:#4ADE80">● Live</b> · si aggiorna ogni 2 minuti · ' : '') + (d.at ? 'ultimo alle ' + fmtT(d.at) + (d.src ? ' · fonte: ' + esc(d.src) : '') : 'mai aggiornato');
-    return '<div class="row" style="margin:0 0 6px"><span class="muted" style="font-size:12px">' + (ST.busy[lg] ? '<span class="bt-spin"></span> Cerco risultati e calendario…' : upd) + '</span><button class="lbl" data-act="brefresh" data-v="' + lg + '" style="background:none;border:0;padding:6px 0" ' + (ST.busy[lg] ? 'disabled' : '') + '>Aggiorna</button></div>' +
+    const upd = (liveList(lg).length ? '<b style="color:#4ADE80">● Live</b> · aggiornamento automatico · ' : '') + (d.at ? 'ultimo alle ' + fmtT(d.at) + (d.src ? ' · fonte: ' + esc(d.src) : '') : 'mai aggiornato');
+    return '<div class="row" style="margin:0 0 6px"><span class="muted" style="font-size:12px">' + (ST.busy[lg] ? '<span class="bt-spin"></span> Cerco risultati e calendario…' : upd) + '</span>' + (sample ? '<button class="lbl" data-act="brefresh" data-v="' + lg + '" style="background:none;border:0;padding:6px 0" ' + (ST.busy[lg] ? 'disabled' : '') + '>Aggiorna</button>' : '') + '</div>' +
       (ST.err[lg] ? '<p class="muted" style="margin:0 0 8px;color:#E5484D;font-size:13px">' + esc(ST.err[lg]) + '</p>' : '') +
       (Object.keys(days).length ? Object.entries(days).map(([k, ms]) => '<p class="lbl" style="margin:18px 0 6px">' + k + '</p>' + ms.map((m) => matchRow(lg, m)).join('')).join('') : '<p class="muted">Nessuna partita nei prossimi giorni (pausa del campionato o dati in arrivo).</p>') +
       (d.tb.length ? '<details class="bt-tb"><summary class="lbl">Classifica</summary><div>' + d.tb.slice().sort((a, b) => b.pts - a.pts).map((t, i) => '<div class="row"><span><b style="display:inline-block;width:22px">' + (i + 1) + '</b>' + esc(t.t) + '</span><span class="muted">' + t.p + ' G · ' + t.gf + ':' + t.ga + ' · <b style="color:var(--ink)">' + t.pts + '</b></span></div>').join('') + '</div></details>' : '');
@@ -206,7 +206,7 @@ window.OPG.reg(function (A, C) {
       '<div class="tabs">' + LG.map((l) => '<button data-act="btab2" data-v="' + l.k + '" class="' + (ST.view === 'list' && ST.tab === l.k ? 'on' : '') + '"><i class="bt-lg" style="background:' + l.c + '"></i>' + l.n + '</button>').join('') + '<button data-act="bmine" class="' + (ST.view === 'mine' ? 'on' : '') + '">Le mie (' + w.bets.filter((b) => b.st === 'open').length + ')</button></div>' +
       '<div>' + (ST.view === 'mine' ? mine() : league(ST.tab)) + '</div>' +
       slip() +
-      '<p class="muted" style="margin:0;font-size:12px">I Punti Bet sono gratuiti, non si comprano e non si convertono in OUTCOIN né in denaro. Risultati e calendario arrivano da una ricerca sul web fatta da Claude: possono avere qualche minuto di ritardo. Le giocate chiudono al calcio d’inizio.</p></div>';
+      '<p class="muted" style="margin:0;font-size:12px">I Punti Bet sono gratuiti, non si comprano e non si convertono in OUTCOIN né in denaro. Risultati e calendario si aggiornano da soli e possono avere qualche minuto di ritardo. Le giocate chiudono al calcio d’inizio.</p></div>';
   }
 
   // ---------- registrazione ----------
