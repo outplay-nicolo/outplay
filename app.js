@@ -741,7 +741,8 @@
           if (Object.keys(zz.players).every((id) => here.has(id))) {
             zz.sent = true;
             const lvl = clamp(Math.round(Object.values(zz.players).reduce((s, p) => s + p.lvl, 0) / Object.keys(zz.players).length), 1, 5);
-            const payload = { qs: pickQuestions(zz.cat, lvl), lvl }; let k = 0; const send = () => r.emit('qstart', payload).catch(() => {}); send(); const iv = setInterval(() => { if (++k > 3 || S.quiz?.name !== name) { clearInterval(iv); return; } send(); }, 1500);
+            const payload = { qs: pickQuestions(zz.cat, lvl), lvl }; let k = 0; const send = () => r.emit('qstart', payload).catch(() => {}); send();
+            beginQuiz({ mode: 'online', cat: zz.cat, n: zz.n, lvl, list: payload.qs, players: zz.players, myId: zz.myId, room: zz.room, name }); const iv = setInterval(() => { if (++k > 3 || S.quiz?.name !== name) { clearInterval(iv); return; } send(); }, 1500);
           }
         }
         if (zz.phase === 'play') ch.left.forEach((p) => { if (zz.ans[p.peer]) zz.ans[p.peer] = zz.ans[p.peer].map((v) => (v == null ? 0 : v)); });
