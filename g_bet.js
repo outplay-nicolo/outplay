@@ -30,14 +30,17 @@ window.OPG.reg(function (A, C) {
   const pois = (l, k) => { let f = 1; for (let i = 2; i <= k; i++) f *= i; return Math.exp(-l) * Math.pow(l, k) / f; };
   function probs(lg, m) {
     const s = strength(lg), h = s?.map[tkey(m.h)] || { att: 1, def: 1 }, a = s?.map[tkey(m.a)] || { att: 1, def: 1 }, avg = s?.avg || 1.35;
-    const lh = Math.min(3, Math.max(0.35, avg * 1.1 * h.att * a.def)), la = Math.min(2.8, Math.max(0.3, avg * 0.9 * a.att * h.def));
+    let lh = Math.min(3, Math.max(0.35, avg * 1.1 * h.att * a.def)), la = Math.min(2.8, Math.max(0.3, avg * 0.9 * a.att * h.def));
+    // in diretta: gol già fatti + quelli attesi nel tempo che resta
+    const live = isLive(m), r = live ? Math.max(0.02, (92 - minOf(m)) / 92) : 1, h0 = live ? m.hs || 0 : 0, a0 = live ? m.as || 0 : 0;
+    lh *= r; la *= r;
     const grid = []; let p1 = 0, px = 0, p2 = 0, over = 0, gg = 0;
-    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const p = pois(lh, i) * pois(la, j); grid.push([i, j, p]); if (i > j) p1 += p; else if (i === j) px += p; else p2 += p; if (i + j > 2) over += p; if (i > 0 && j > 0) gg += p; }
+    for (let x = 0; x <= 8; x++) for (let y = 0; y <= 8; y++) { const i = x + h0, j = y + a0, p = pois(lh, x) * pois(la, y); grid.push([i, j, p]); if (i > j) p1 += p; else if (i === j) px += p; else p2 += p; if (i + j > 2) over += p; if (i > 0 && j > 0) gg += p; }
     return { p1, px, p2, over, gg, grid };
   }
   const odd = (p) => Math.min(99, Math.max(1.03, Math.round(100 / (p * MARGIN)) / 100));
   function markets(lg, m) {
-    const p = probs(lg, m), cs = p.grid.filter(([i, j]) => i <= 4 && j <= 4).sort((x, y) => y[2] - x[2]).slice(0, 9);
+    const p = probs(lg, m), cs = p.grid.filter(([i, j]) => i <= Math.max(4, (m.hs || 0) + 2) && j <= Math.max(4, (m.as || 0) + 2)).sort((x, y) => y[2] - x[2]).slice(0, 9);
     return [
       { k: '1x2', n: 'Esito finale', o: [['1', '1', p.p1], ['X', 'X', p.px], ['2', '2', p.p2]] },
       { k: 'ou', n: 'Under / Over 2,5', o: [['U', 'Under', 1 - p.over], ['O', 'Over', p.over]] },
@@ -144,7 +147,10 @@ window.OPG.reg(function (A, C) {
     else { const s = { lg, id, mk, v, odd: o.odd, lbl: m.h + ' – ' + m.a, pick: mkObj.n + ': ' + o.l }; if (i >= 0) ST.slip[i] = s; else if (ST.slip.length < 10) ST.slip.push(s); else A.toast('Massimo 10 partite per schedina'); }
     A.render();
   }
-  const open = (m) => m.st === 'NS' && kot(m) > Date.now() + 60e3;
+  // minuto: la fonte gratuita non lo manda, lo stimo dal calcio d'inizio (15' di intervallo)
+  const minOf = (m) => { if (m.min) return m.min; if (m.st === 'HT') return 45; const e = Math.floor((Date.now() - kot(m)) / 60000); if (e <= 0) return 1; return e <= 47 ? e : Math.min(95, Math.max(46, e - 15)); };
+  const isLive = (m) => m.st === 'LIVE' || m.st === 'HT';
+  const open = (m) => (m.st === 'NS' && kot(m) > Date.now() + 60e3) || (isLive(m) && minOf(m) <= 85);
   function place() {
     const w = wal(), stake = Math.floor(ST.stake);
     if (!ST.slip.length) return;
@@ -162,13 +168,13 @@ window.OPG.reg(function (A, C) {
   function ticker() {
     const live = []; LG.forEach((l) => (DATA[l.k]?.fx || []).forEach((m) => { if (m.st === 'LIVE' || m.st === 'HT' || (m.st === 'FT' && Date.now() - kot(m) < 12 * 3600e3)) live.push({ l, m }); }));
     if (!live.length) return '';
-    const items = live.map(({ l, m }) => '<span class="bt-ti"><i style="background:' + l.c + '"></i>' + esc(m.h) + ' <b>' + m.hs + '–' + m.as + '</b> ' + esc(m.a) + ' <em class="' + (m.st === 'FT' ? '' : 'on') + '">' + (m.st === 'FT' ? 'Finale' : m.st === 'HT' ? 'Intervallo' : m.min + '’') + '</em></span>').join('');
+    const items = live.map(({ l, m }) => '<span class="bt-ti"><i style="background:' + l.c + '"></i>' + esc(m.h) + ' <b>' + m.hs + '–' + m.as + '</b> ' + esc(m.a) + ' <em class="' + (m.st === 'FT' ? '' : 'on') + '">' + (m.st === 'FT' ? 'Finale' : m.st === 'HT' ? 'Intervallo' : minOf(m) + '’') + '</em></span>').join('');
     return '<div class="bt-tick" aria-label="Risultati"><div class="bt-tr">' + items + items + '</div></div>';
   }
   function matchRow(lg, m) {
     const sel = ST.slip.find((s) => s.id === m.id), mk = markets(lg, m)[0], liveNow = m.st === 'LIVE' || m.st === 'HT', fin = m.st === 'FT', canBet = open(m), isOpen = ST.open === m.id;
     const odds = canBet ? '<div class="bt-odds">' + mk.o.map((o) => '<button class="bt-o' + (sel && sel.mk === '1x2' && sel.v === o.v ? ' on' : '') + '" data-act="bsel" data-v="' + lg + '|' + m.id + '|1x2|' + o.v + '"><small>' + o.l + '</small>' + o.odd.toFixed(2) + '</button>').join('') + '</div>' : '<div class="bt-score' + (liveNow ? ' live' : '') + '">' + (m.st === 'PST' ? '<small>Rinviata</small>' : (liveNow || fin ? m.hs + '<span>–</span>' + m.as : '<small>In attesa</small>')) + '</div>';
-    return '<div class="bt-m' + (isOpen ? ' open' : '') + '"><button class="bt-mh" data-act="bopen" data-v="' + m.id + '"><span class="bt-t">' + (liveNow ? '<em class="bt-live">' + (m.st === 'HT' ? 'INT' : m.min + '’') + '</em>' : fin ? '<em>Finale</em>' : fmtT(kot(m))) + '</span><span class="bt-tm"><b>' + esc(m.h) + '</b><b>' + esc(m.a) + '</b></span></button>' + odds + '</div>' +
+    return '<div class="bt-m' + (isOpen ? ' open' : '') + '"><button class="bt-mh" data-act="bopen" data-v="' + m.id + '"><span class="bt-t">' + (liveNow && canBet ? '<b class="bt-ls">' + m.hs + '–' + m.as + '</b>' : '') + (liveNow ? '<em class="bt-live">' + (m.st === 'HT' ? 'INT' : minOf(m) + '’') + '</em>' : fin ? '<em>Finale</em>' : fmtT(kot(m))) + '</span><span class="bt-tm"><b>' + esc(m.h) + '</b><b>' + esc(m.a) + '</b></span></button>' + odds + '</div>' +
       (isOpen && canBet ? '<div class="bt-more">' + markets(lg, m).slice(1).map((x) => '<p class="lbl" style="margin:10px 0 6px">' + x.n + '</p><div class="bt-odds wrap">' + x.o.map((o) => '<button class="bt-o' + (sel && sel.mk === x.k && sel.v === o.v ? ' on' : '') + '" data-act="bsel" data-v="' + lg + '|' + m.id + '|' + x.k + '|' + o.v + '"><small>' + o.l + '</small>' + o.odd.toFixed(2) + '</button>').join('') + '</div>').join('') + '</div>' : '');
   }
   function league(lg) {

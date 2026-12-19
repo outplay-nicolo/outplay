@@ -54,6 +54,8 @@ window.OPG.reg(function (A, C) {
     const grid = seededGrid(o.seed, o.mode === 'bot' && o.lvl === 'easy' ? 4 : 2);
     T = Object.assign({ b: Array(9).fill(''), who: Array(9).fill(null), used: new Set(), sel: -1, msg: '', res: null, seq: 0, fails: 0 }, o, { grid });
     T.turn = 'x'; T.deadline = Date.now() + TURN;
+    Object.assign(T, { carry: 0, carryB: 0, extMe: 0, extRep: 0, shortMe: 0, shortB: 0, hints: {}, counts: 0, retry: 0, botPP: false });
+    ppInit();
     location.hash = '#tiki'; A.render(); tick();
     if (T.mode === 'bot' && T.side !== 'x') botTurn();
   }
@@ -64,32 +66,89 @@ window.OPG.reg(function (A, C) {
       const bar = document.getElementById('tbar'), left = Math.max(0, T.deadline - Date.now());
       if (bar) bar.style.width = (left / TURN * 100) + '%';
       const sec = document.getElementById('tsec'); if (sec) sec.textContent = Math.ceil(left / 1000) + 's';
+      if (T.pp && !T.pp.used) C.pp.tick(T.pp);
       if (left <= 0 && T.turn === T.side && !T.busy) commit(-1, null, 'Tempo scaduto: turno perso.');
     }, 200);
   }
   const myTurn = () => T && !T.res && T.turn === T.side && T.phase !== 'wait';
+  // ---------- Passpartout ----------
+  function ppInit() {
+    T.pp = C.pp.ctx({
+      key: 'tiki', online: T.mode === 'online', me: { fac: A.me.fac, nick: A.me.nick }, opps: [T.opp], mates: [],
+      phase: () => T.b.filter(Boolean).length / 6 + T.seq / 16,
+      behind: () => T.b.filter((v) => v && v !== T.side).length > T.b.filter((v) => v === T.side).length,
+      can: () => myTurn(),
+      say: (pw, k) => say(pw, k),
+      hook: {
+        time(who, s, rep) { if (who === 'me') { if (s > 0) { T.extMe = s; T.extRep = rep; if (myTurn()) T.deadline += s * 1000; } else short('me', -s); } else short('them', Math.abs(s)); },
+        freeze(who, s) { short(who, s * 1.5); },
+        hint(lvl, rep) { const free = T.b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0 && T.grid.ans[i].some((pid) => !T.used.has(pid))); const pick = T.sel >= 0 && free.includes(T.sel) ? [T.sel] : []; free.sort(() => Math.random() - 0.5).forEach((i) => { if (pick.length < (lvl >= 3 ? 2 : 1) && !pick.includes(i)) pick.push(i); }); pick.forEach((i) => { const pid = T.grid.ans[i].find((q) => !T.used.has(q)); if (pid != null) T.hints[i] = { pid, full: lvl >= 2 }; }); A.render(); },
+        peek(lvl) { T.counts = lvl; A.render(); },
+        scramble(who) { short(who, 4); if (who === 'me') { T.inp = ''; } },
+        glitch(who, s) { short(who, s); },
+        now(who, f) { if (who === 'me') { T.carry += f; checkCarry(); } else T.carryB += f; },
+        undo() { T.retry++; },
+      },
+    });
+    C.pp.use(T.pp);
+  }
+  function short(who, s) { if (who === 'me') { if (myTurn()) T.deadline = Math.max(Date.now() + 3000, T.deadline - s * 1000); else T.shortMe += s; } else T.shortB += s; }
+  function checkCarry() { if (T.carry >= 0.5 && myTurn()) { T.carry -= 1; T.again = true; A.toast('Passpartout: farai una doppia mossa'); } }
+  function say(pw, k) {
+    const p = C.pp.scale(pw.p, k || 1), f = pw.f;
+    if (f === 'tempo') return [p.me && '+' + p.me + ' s sul tuo turno', (p.opp || p.frz) && 'avversario con meno tempo'].filter(Boolean).join(', ');
+    if (f === 'bonus' || f === 'doppio') return 'la prossima casella presa ti avvicina a una doppia mossa' + ((p.v || 0) >= 0.5 || (p.x || 0) >= 1.5 ? ': doppia mossa!' : '');
+    if (f === 'indizio') return p.lvl >= 2 ? 'ti suggerisco un calciatore giusto' : 'ti do l’iniziale di un calciatore giusto';
+    if (f === 'scudo') return p.blk ? (p.blk >= 0.7 ? 'l’avversario salta il prossimo turno' : 'l’avversario avrà meno tempo') : 'se sbagli, tieni il turno';
+    if (f === 'chance') return 'se sbagli, riprovi senza perdere il turno';
+    if (f === 'occhio') return 'vedi quante risposte ha ogni casella';
+    if (f === 'sabot') return p.cut ? (p.cut >= 0.7 ? 'l’avversario salta il prossimo turno' : 'l’avversario avrà meno tempo') : 'avversario confuso e di fretta';
+    return pw.desc;
+  }
+  function turnStart() {
+    if (!T || T.res) return;
+    if (T.turn === T.side) {
+      const M = T.pp && T.pp.M.me;
+      if (M && M.cuts.length) { const c = M.cuts.shift(); if (c >= 0.7) { setTimeout(() => { if (myTurn()) commit(-1, null, 'Sei stato bloccato: salti il turno.'); }, 700); return; } T.deadline = Date.now() + TURN * (1 - c * 0.7); }
+      if (T.shortMe) { T.deadline = Math.max(Date.now() + 3000, T.deadline - T.shortMe * 1000); T.shortMe = 0; }
+      if (T.extMe && T.extRep > 0) { T.deadline += T.extMe * 1000; T.extRep--; if (!T.extRep) T.extMe = 0; }
+      if (T.pp && !T.pp.used) C.pp.auto(T.pp);
+      checkCarry();
+    }
+  }
   function commit(cell, pid, msg) {
     // mossa mia: valido, applico, invio
     const ok = cell >= 0 && pid != null && valid(cell, pid), seq = T.seq;
-    apply(T.side, cell, ok ? pid : null);
-    T.msg = msg || (ok ? '' : 'Sbagliato: turno all’avversario.');
-    if (T.mode === 'online') C.send({ t: 'mv', seq, cell, pid: ok ? pid : null });
+    if (!ok && cell >= 0 && pid != null && T.pp) {
+      if (T.retry > 0) { T.retry--; T.msg = 'Seconda chance: riprova.'; T.inp = ''; A.render(); return; }
+      const r = C.pp.bad(T.pp, 'me'); if (r.retry || r.forgive) { T.msg = (r.retry ? 'Seconda chance' : 'Scudo') + ': tieni il turno.'; T.inp = ''; if (r.give) T.carry += r.give; A.render(); return; }
+    }
+    let again = false;
+    if (ok && T.pp) { const v = C.pp.good(T.pp, 'me', 10); T.carry += (v - 10) / 10; if (T.again || T.carry >= 0.5) { if (!T.again) T.carry -= 1; T.again = false; again = !win(Object.assign(T.b.slice(), { [cell]: T.side })); } }
+    apply(T.side, cell, ok ? pid : null, again);
+    T.msg = msg || (ok ? (again ? 'Doppia mossa: tocca ancora a te!' : '') : 'Sbagliato: turno all’avversario.');
+    if (T.mode === 'online') C.send({ t: 'mv', seq, cell, pid: ok ? pid : null, again: again ? 1 : 0 });
     after();
   }
   function valid(cell, pid) { const p = P[pid]; return !!p && !T.b[cell] && !T.used.has(pid) && fits(p, T.grid.rows[Math.floor(cell / 3)]) && fits(p, T.grid.cols[cell % 3]); }
-  function apply(side, cell, pid) {
-    if (cell >= 0 && pid != null) { T.b[cell] = side; T.who[cell] = pid; T.used.add(pid); T.last = cell; T.fails = 0; } else T.fails++;
-    T.turn = side === 'x' ? 'o' : 'x'; T.seq++; T.sel = -1; T.inp = ''; T.deadline = Date.now() + TURN;
+  function apply(side, cell, pid, again) {
+    if (cell >= 0 && pid != null) { T.b[cell] = side; T.who[cell] = pid; T.used.add(pid); T.last = cell; T.fails = 0; delete T.hints[cell]; } else T.fails++;
+    T.turn = again ? side : side === 'x' ? 'o' : 'x'; T.seq++; T.sel = -1; T.inp = ''; T.deadline = Date.now() + TURN;
   }
   function after() {
     const w = win(T.b);
     if (w) { T.wl = w.l; finish(w.s === 'draw' ? 'd' : w.s === T.side ? 'w' : 'l'); return; }
     if (T.fails >= 8) { finish('d', 'Troppi errori di fila: pareggio.'); return; }
+    turnStart();
     A.render();
     if (T.mode === 'bot' && T.turn !== T.side) botTurn();
   }
   function botTurn() {
     T.busy = true;
+    const MB = T.pp && T.pp.M.them;
+    if (MB && MB.cuts.length) { const c = MB.cuts.shift(); if (c >= 0.7) { setTimeout(() => { if (!T || T.res) return; T.busy = false; apply(T.turn, -1, null); T.msg = T.opp.nick + ' è bloccato e salta il turno.'; after(); }, 900); return; } }
+    if (T.pp && !T.botPP && T.b.filter(Boolean).length >= 2) { T.botPP = true; C.pp.botTick(T.pp, T.opp.fac, T.opp.nick, true); }
+    const lag = T.shortB ? Math.min(0.5, T.shortB / 20) : 0; T.shortB = 0;
     const lvl = T.lvl, acc = { easy: 0.55, mid: 0.75, hard: 0.92 }[lvl];
     const me2 = T.turn, them = me2 === 'x' ? 'o' : 'x', free = T.b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
     const canFill = (i) => T.grid.ans[i].some((pid) => !T.used.has(pid));
@@ -101,8 +160,8 @@ window.OPG.reg(function (A, C) {
       if (!T || T.res || T.turn !== me2) return;
       T.busy = false;
       if (cell == null || cell < 0) { apply(me2, -1, null); T.msg = T.opp.nick + ' passa.'; after(); return; }
-      const ok = Math.random() < acc, opts = T.grid.ans[cell].filter((pid) => !T.used.has(pid));
-      if (ok && opts.length) { const pid = opts[Math.floor(Math.random() * opts.length)]; apply(me2, cell, pid); T.msg = T.opp.nick + ' scrive ' + P[pid].n + '.'; }
+      const ok = Math.random() < acc - lag, opts = T.grid.ans[cell].filter((pid) => !T.used.has(pid));
+      if (ok && opts.length) { const pid = opts[Math.floor(Math.random() * opts.length)]; let again = false; if (T.pp) { const v = C.pp.good(T.pp, 'them', 10); T.carryB += (v - 10) / 10; if (T.carryB >= 0.5) { T.carryB -= 1; again = !win(Object.assign(T.b.slice(), { [cell]: me2 })); } } apply(me2, cell, pid, again); T.msg = T.opp.nick + ' scrive ' + P[pid].n + '.' + (again ? ' Doppia mossa!' : ''); }
       else { apply(me2, -1, null); T.msg = T.opp.nick + ' sbaglia la casella.'; }
       after();
     }, 1800 + Math.random() * 3200);
@@ -129,7 +188,7 @@ window.OPG.reg(function (A, C) {
     const g = T.grid, cells = [];
     for (let i = 0; i < 9; i++) {
       const v = T.b[i], p = T.who[i] != null ? P[T.who[i]] : null, hot = T.wl && T.wl.includes(i);
-      cells.push('<button class="tk-c' + (T.sel === i ? ' sel' : '') + (hot ? ' hot' : '') + '" data-act="tcell" data-v="' + i + '" ' + (!myTurn() || v ? 'disabled' : '') + ' aria-label="' + (v ? (p ? p.n : '') : 'Casella libera: ' + catName(g.rows[Math.floor(i / 3)]) + ' e ' + catName(g.cols[i % 3])) + '">' + (v ? mark(v, T.last === i) + '<span class="tk-n">' + esc(p ? p.n.split(' ').slice(-1)[0] : '') + '</span>' : (T.res ? '<span class="tk-q">' + T.grid.ans[i].length + '</span>' : '')) + '</button>');
+      cells.push('<button class="tk-c' + (T.sel === i ? ' sel' : '') + (hot ? ' hot' : '') + '" data-act="tcell" data-v="' + i + '" ' + (!myTurn() || v ? 'disabled' : '') + ' aria-label="' + (v ? (p ? p.n : '') : 'Casella libera: ' + catName(g.rows[Math.floor(i / 3)]) + ' e ' + catName(g.cols[i % 3])) + '">' + (v ? mark(v, T.last === i) + '<span class="tk-n">' + esc(p ? p.n.split(' ').slice(-1)[0] : '') + '</span>' : (T.res ? '<span class="tk-q">' + T.grid.ans[i].length + '</span>' : (T.counts ? '<span class="tk-q pp">' + T.grid.ans[i].filter((q) => !T.used.has(q)).length + '</span>' : '') + (T.hints[i] ? '<span class="tk-hint">' + esc(T.hints[i].full ? P[T.hints[i].pid].n : P[T.hints[i].pid].n.split(' ').slice(-1)[0][0] + '…') + '</span>' : ''))) + '</button>');
     }
     return '<div class="tk-board"><div class="tk-g"><div class="tk-corner">' + (T.res ? '' : '<span class="lbl" style="color:#EDE9DD;font-size:10px;letter-spacing:.14em">' + (myTurn() ? 'Tocca a te' : 'Turno avv.') + '</span><b id="tsec">' + Math.ceil(Math.max(0, T.deadline - Date.now()) / 1000) + 's</b>') + '</div>' + g.cols.map(head).join('') +
       [0, 1, 2].map((r) => head(g.rows[r]) + cells.slice(r * 3, r * 3 + 3).join('')).join('') + '</div><div style="height:3px;background:#0E1712"><div id="tbar" style="height:3px;background:var(--f);width:100%"></div></div></div>';
@@ -141,7 +200,7 @@ window.OPG.reg(function (A, C) {
     const sel = T.sel;
     return '<div class="stack fade" style="--g:14px">' +
       '<div class="row"><div class="row" style="gap:10px;justify-content:flex-start">' + A.av(A.me.av, A.me.fac, 40, A.me.frame) + '<div><b style="font:400 18px/1 var(--D);text-transform:uppercase">Tu</b><div class="muted" style="font-size:12px">' + (T.side === 'x' ? 'Croce' : 'Cerchio') + '</div></div></div><span class="lbl">' + (T.mode === 'online' ? 'Classificata' : 'Bot ' + C.LEVELS[T.lvl].toLowerCase()) + '</span><div class="row" style="gap:10px"><div style="text-align:right"><b style="font:400 18px/1 var(--D);text-transform:uppercase">' + esc(T.opp.nick) + '</b><div class="muted" style="font-size:12px">' + (T.side === 'x' ? 'Cerchio' : 'Croce') + '</div></div>' + A.av(T.opp.av, T.opp.fac, 40, T.opp.frame) + '</div></div>' +
-      board() +
+      board() + (!T.res && T.pp ? C.pp.btn(T.pp) : '') +
       (T.msg ? '<p class="muted" style="margin:0" id="tmsg">' + esc(T.msg) + '</p>' : '') +
       (sel >= 0 && myTurn() ? '<form id="tform" class="stack" style="--g:8px" autocomplete="off"><p class="lbl" style="margin:0">' + esc(catName(T.grid.rows[Math.floor(sel / 3)])) + ' × ' + esc(catName(T.grid.cols[sel % 3])) + '</p><div class="row" style="gap:8px"><input id="tin" class="in1" data-gin="tin" value="' + esc(T.inp || '') + '" placeholder="Nome del calciatore" autocapitalize="words" spellcheck="false"><button class="btn c" style="width:auto;padding:0 18px"><span>Ok</span></button></div><div id="tsug"></div></form>' : '') +
       (myTurn() && sel < 0 ? '<p class="muted" style="margin:0">Scegli una casella.</p>' : '') +
@@ -164,12 +223,15 @@ window.OPG.reg(function (A, C) {
       start: () => ({ seed: Math.floor(Math.random() * 1e9), x: m.order[Math.random() < 0.5 ? 0 : 1] }),
       onStart: (d) => { if (!T || T.phase !== 'wait') return; start({ mode: 'online', phase: 'play', opp, m, seed: +d.seed, side: d.x === m.myId ? 'x' : 'o' }); },
       onMsg: (peer, d) => {
-        if (!T || T.mode !== 'online' || T.res || d.t !== 'mv' || d.seq !== T.seq || T.turn === T.side) return;
+        if (!T || T.mode !== 'online' || T.res) return;
+        if (d.t === 'pp') { C.pp.incoming(T.pp, d, T.opp.nick); A.render(); return; }
+        if (d.t === 'ppnull') { C.pp.nulled(T.pp); return; }
+        if (d.t !== 'mv' || d.seq !== T.seq || T.turn === T.side) return;
         const cell = Math.floor(+d.cell), pid = d.pid == null ? null : Math.floor(+d.pid);
         const them = T.side === 'x' ? 'o' : 'x';
         const ok = cell >= 0 && cell < 9 && pid != null && valid(cell, pid);
-        apply(them, ok ? cell : -1, ok ? pid : null);
-        T.msg = ok ? T.opp.nick + ' scrive ' + P[pid].n + '.' : T.opp.nick + (cell < 0 ? ' passa.' : ' sbaglia la casella.');
+        apply(them, ok ? cell : -1, ok ? pid : null, ok && !!d.again);
+        T.msg = ok ? T.opp.nick + ' scrive ' + P[pid].n + '.' + (d.again ? ' Doppia mossa!' : '') : T.opp.nick + (cell < 0 ? ' passa.' : ' sbaglia la casella.');
         after();
       },
       onLeft: () => { if (T && !T.res) finish('w', 'L’avversario ha lasciato la partita.'); },

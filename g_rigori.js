@@ -31,7 +31,7 @@ window.OPG.reg(function (A, C) {
     const shooter = R.cur.shooter === 'me' ? C.meInfo() : R.opp, keeper = R.cur.shooter === 'me' ? R.opp : C.meInfo();
     let net = ''; for (let x = GX + 6; x < GX + GW; x += 8) net += 'M' + x + ' ' + (GY + 4) + ' L' + (x + (x - 180) * -0.06) + ' ' + (GY + GH - 4);
     for (let y = GY + 6; y < GY + GH; y += 8) net += 'M' + (GX + 6) + ' ' + y + ' H' + (GX + GW - 6);
-    const secs = [0, 1, 2, 3, 4, 5].map((s) => { const x = GX + (s % 3) * (GW / 3), y = GY + Math.floor(s / 3) * (GH / 2); return '<g class="rsec" data-act="rsec" data-v="' + s + '" role="button" aria-label="' + SNAME[s] + '"><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + (GW / 3 - 4) + '" height="' + (GH / 2 - 4) + '"/><text x="' + (x + GW / 6) + '" y="' + (y + GH / 4 + 6) + '" text-anchor="middle">' + (s + 1) + '</text></g>'; }).join('');
+    const secs = [0, 1, 2, 3, 4, 5].map((s) => { const x = GX + (s % 3) * (GW / 3), y = GY + Math.floor(s / 3) * (GH / 2); return '<g class="rsec' + (R && R.see && R.see.includes(s) ? ' see' : '') + (R && R.see && !R.see.includes(s) ? ' nosee' : '') + '" data-act="rsec" data-v="' + s + '" role="button" aria-label="' + SNAME[s] + '"><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + (GW / 3 - 4) + '" height="' + (GH / 2 - 4) + '"/><text x="' + (x + GW / 6) + '" y="' + (y + GH / 4 + 6) + '" text-anchor="middle">' + (s + 1) + '</text></g>'; }).join('');
     let stripes = ''; let y0 = 86; for (let i = 0; i < 10; i++) { const h = 10 + i * 4.5; stripes += '<rect x="0" y="' + y0 + '" width="360" height="' + h + '" fill="' + (i % 2 ? '#0E3A20' : '#0C321C') + '"/>'; y0 += h; }
     return '<svg id="rsc" viewBox="0 0 360 330" style="width:100%;display:block;background:#05070C" aria-label="Porta divisa in sei settori">' +
       '<defs><radialGradient id="rgl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6DA" stop-opacity=".9"/><stop offset="1" stop-color="#FFF6DA" stop-opacity="0"/></radialGradient>' +
@@ -61,12 +61,14 @@ window.OPG.reg(function (A, C) {
   const shooterOf = (k) => ((k % 2 === 0) === (R.first === 'me') ? 'me' : 'opp');
   function tally() {
     const t = { me: { s: 0, g: 0, list: [] }, opp: { s: 0, g: 0, list: [] } };
-    R.kicks.forEach((k) => { const x = t[k.shooter]; x.s++; if (k.goal) x.g++; x.list.push(k.goal); });
+    R.kicks.forEach((k) => { const x = t[k.shooter]; x.s++; if (k.goal || k.v < 0) x.g += (k.v != null ? k.v : 1); x.list.push(k.goal); });
+    t.me.g = Math.round((t.me.g + ((R.extra && R.extra.me) || 0)) * 10) / 10; t.opp.g = Math.round((t.opp.g + ((R.extra && R.extra.opp) || 0)) * 10) / 10;
     return t;
   }
   function decided() {
     const t = tally(), a = t.me, b = t.opp;
-    if (a.s <= 5 && b.s <= 5) { if (a.g + (5 - a.s) < b.g) return 'l'; if (b.g + (5 - b.s) < a.g) return 'w'; }
+    const mx = R.pp && (!R.pp.used || R.oppPP !== 'used') ? 3 : 1;
+    if (a.s <= 5 && b.s <= 5) { if (a.g + (5 - a.s) * mx < b.g) return 'l'; if (b.g + (5 - b.s) * mx < a.g) return 'w'; }
     if (a.s >= 5 && a.s === b.s && a.g !== b.g) return a.g > b.g ? 'w' : 'l';
     return null;
   }
@@ -96,15 +98,64 @@ window.OPG.reg(function (A, C) {
       '<div style="position:relative;border:1px solid var(--hl);overflow:hidden">' + scene() + '<div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#1E1E1E"><div id="rbar" style="height:3px;background:var(--f);width:100%"></div></div></div>' +
       '<p id="rhint" class="muted" style="margin:0">' + (res ? '' : hint()) + '</p>' +
       '<div id="rboard">' + board() + '</div>' +
+      (!res && R.pp ? C.pp.btn(R.pp) : '') +
       (res ? C.endBlock({ res, kicker: 'Rigori', score: t.me.g + ' – ' + t.opp.g, delta: R.delta, bonus: R.bonus, note: R.note, again: 'ragain', back: 'rleave' }) : '<button class="ghost" data-act="rleave">' + (R.mode === 'online' ? 'Arrenditi ed esci' : 'Esci') + '</button>') +
       '</div>';
   }
   const hint = () => R.cur.mine != null ? 'Scelto: ' + SNAME[R.cur.mine].toLowerCase() + '. Aspetto ' + (R.mode === 'online' ? 'l’avversario' : 'il bot') + '…' : (R.cur.shooter === 'me' ? 'Tocca il settore dove vuoi calciare.' : 'Tocca il settore dove vuoi tuffarti.') + ' Hai 7 secondi.';
 
   // ---------- partita ----------
-  function newKick() { R.cur = { k: R.kicks.length, shooter: shooterOf(R.kicks.length), mine: null, theirs: null, salt: '', lockT: null }; R.deadline = Date.now() + 7000; }
+  function newKick(retry) {
+    const k = retry ? R.cur.k : R.kicks.length;
+    R.cur = { k, shooter: retry ? R.cur.shooter : shooterOf(R.kicks.length), mine: null, theirs: null, salt: '', lockT: null, rt: retry ? (R.cur.rt || 0) + 1 : 0 };
+    const short = R.shortNext || 0; R.shortNext = 0;
+    R.deadline = Date.now() + (short ? Math.max(1500, 7000 - short * 1000) : 7000);
+    R.see = null;
+    if (R.mode === 'bot') { R.cur.pre = botPick(); if (R.seeLvl && R.seeLeft > 0) { R.seeLeft--; R.see = seeSet(R.cur.pre, R.seeLvl); if (!R.seeLeft) R.seeLvl = 0; } }
+    if (R.pp && R.mode === 'bot' && R.kicks.length >= 3 && !R.botPPd) { R.botPPd = true; setTimeout(() => R && !R.res && C.pp.botTick(R.pp, R.opp.fac, R.opp.nick, true), 800); }
+  }
+  function seeSet(c, lvl) { const n = lvl >= 3 ? 1 : lvl === 2 ? 2 : 3, others = [0, 1, 2, 3, 4, 5].filter((s) => s !== c).sort(() => Math.random() - 0.5); return [c].concat(others.slice(0, n - 1)); }
+  function ppInit() {
+    R.extra = { me: 0, opp: 0 }; R.shortNext = 0; R.seeLvl = 0; R.seeLeft = 0; R.leak = null; R.botPPd = false; R.kv = {};
+    R.pp = C.pp.ctx({
+      key: 'rigori', online: R.mode === 'online', me: { fac: A.me.fac, nick: A.me.nick }, opps: [R.opp], mates: [],
+      phase: () => R.kicks.length / 10,
+      behind: () => { const t = tally(); return t.me.g < t.opp.g; },
+      can: () => !R.res && !R.anim && R.cur && R.cur.mine == null,
+      say: (pw, k) => say(pw, k),
+      onApply: (pw, origin) => { if (origin === 'theirs' && (pw.f === 'occhio' || pw.f === 'indizio')) { R.leak = { lvl: pw.p.lvl || 1, left: pw.p.rep || 1 }; } if (origin !== 'mine') R.oppPP = 'used'; },
+      hook: {
+        time(who, s) { if (who === 'me' && s > 0) R.pp.M.me.goods.push({ add: s / 25 }); else if (who === 'me') shorten(-s); else if (s > 0) R.pp.M.them.goods.push({ add: s / 25 }); },
+        freeze(who, s) { if (who === 'me') shorten(s); else R.botBlind = true; },
+        hint(lvl, rep) { see(lvl, rep); },
+        peek(lvl, rep) { see(lvl, rep); },
+        scramble(who) { if (who === 'me') shorten(4); else R.botBlind = true; },
+        glitch(who, s) { if (who === 'me') shorten(s); else R.botBlind = true; },
+        now(who, f) { if (who === 'me') { R.extra.me += Math.round(f * 10) / 10; if (R.mode === 'online') C.send({ t: 'kx', v: Math.round(f * 10) / 10 }); } else R.extra.opp += Math.round(f * 10) / 10; redraw(); },
+        undo() { R.pp.M.me.retries.push({ keep: 1 }); },
+      },
+    });
+    C.pp.use(R.pp);
+  }
+  function shorten(s) { if (R.cur && R.cur.mine == null && !R.anim) R.deadline = Math.min(R.deadline, Date.now() + Math.max(1500, 7000 - s * 1000)); else R.shortNext = s; const h = document.getElementById('rhint'); if (h) h.textContent = 'Fretta! Hai meno tempo per scegliere.'; }
+  function see(lvl, rep) {
+    R.seeLvl = lvl; R.seeLeft = rep;
+    if (R.mode === 'bot' && R.cur && R.cur.mine == null) { R.seeLeft--; R.see = seeSet(R.cur.pre, lvl); if (!R.seeLeft) R.seeLvl = 0; A.render(); }
+  }
+  function redraw() { const b = document.getElementById('rboard'); if (b) b.innerHTML = board(); const t = document.getElementById('rtitle'); if (t) t.innerHTML = head(); }
+  function say(pw, k) {
+    const p = C.pp.scale(pw.p, k || 1), f = pw.f;
+    if (f === 'tempo') return [p.me && 'il prossimo gol vale +' + Math.round(p.me / 25 * 100) + '%', (p.opp || p.frz) && 'l’avversario deve scegliere di corsa'].filter(Boolean).join(', ');
+    if (f === 'bonus') return p.now ? '+' + (Math.round(p.v * 10) / 10) + ' gol subito' : 'il prossimo gol vale +' + Math.round(100 * p.v) + '%' + (p.rep > 1 ? ' (×' + p.rep + ')' : '');
+    if (f === 'indizio' || f === 'occhio') return p.lvl >= 3 ? 'vedi la scelta dell’avversario' : 'restringi la scelta avversaria a ' + (p.lvl === 2 ? 2 : 3) + ' settori';
+    if (f === 'scudo') return p.blk ? 'il prossimo gol avversario vale ' + Math.round(100 * (1 - p.blk)) + '%' : 'se ti parano, ripeti il tiro';
+    if (f === 'doppio') return 'il prossimo gol vale ' + p.x;
+    if (f === 'chance') return 'se ti parano, ripeti il tiro';
+    if (f === 'sabot') return p.cut ? 'il prossimo gol avversario vale ' + Math.round(100 * (1 - p.cut)) + '%' : 'l’avversario deve scegliere di corsa';
+    return pw.desc;
+  }
   function start(o) {
-    R = Object.assign({ kicks: [], res: null, delta: null, note: '' }, o); newKick();
+    R = Object.assign({ kicks: [], res: null, delta: null, note: '' }, o); ppInit(); newKick();
     location.hash = '#rigori'; A.render(); loop();
   }
   function loop() {
@@ -115,6 +166,7 @@ window.OPG.reg(function (A, C) {
       const left = Math.max(0, R.deadline - Date.now());
       if (bar) bar.style.width = (R.cur.mine == null ? left / 70 : 0) + '%';
       if (left <= 0 && R.cur.mine == null && !R.anim) choose(Math.floor(Math.random() * 6), true);
+      if (R.pp && !R.pp.used && !R.anim) { C.pp.auto(R.pp); R._tk = (R._tk || 0) + 1; if (R._tk % 10 === 0) C.pp.tick(R.pp); }
       tmr = requestAnimationFrame(step);
     };
     tmr = requestAnimationFrame(step);
@@ -132,21 +184,28 @@ window.OPG.reg(function (A, C) {
     k.mine = s;
     document.querySelectorAll('#rsecs .rsec').forEach((g) => g.classList.toggle('pick', +g.dataset.v === s));
     const h = document.getElementById('rhint'); if (h) h.textContent = (auto ? 'Tempo scaduto: scelta casuale. ' : '') + hint();
-    if (R.mode === 'bot') { await C.sleep(350 + Math.random() * 500); if (!R || R.cur !== k) return; k.theirs = botPick(); resolve(); return; }
+    if (R.mode === 'bot') { await C.sleep(350 + Math.random() * 500); if (!R || R.cur !== k) return; k.theirs = R.botBlind ? Math.floor(Math.random() * 6) : (k.pre != null ? k.pre : botPick()); R.botBlind = false; resolve(); return; }
+    if (R.leak && R.leak.left > 0) { R.leak.left--; C.send({ t: 'lk', k: k.k, rt: k.rt, set: seeSet(s, R.leak.lvl) }); if (!R.leak.left) R.leak = null; }
     k.salt = Math.random().toString(36).slice(2, 10);
-    C.send({ t: 'lock', k: k.k, h: C.hashN(s + ':' + k.salt) });
+    C.send({ t: 'lock', k: k.k, rt: k.rt || 0, h: C.hashN(s + ':' + k.salt) });
     maybeReveal();
   }
-  function maybeReveal() { const k = R.cur; if (k.mine != null && k.lockT != null && !k.revSent) { k.revSent = true; C.send({ t: 'rev', k: k.k, c: k.mine, s: k.salt }); } if (k.theirs != null && k.mine != null) resolve(); }
+  function maybeReveal() { const k = R.cur; if (k.mine != null && k.lockT != null && !k.revSent) { k.revSent = true; C.send({ t: 'rev', k: k.k, rt: k.rt || 0, c: k.mine, s: k.salt }); } if (k.theirs != null && k.mine != null) resolve(); }
   function onMsg(peer, d) {
-    if (!R || R.mode !== 'online' || !(d.k >= 0)) return;
-    const b = (R.box[d.k] = R.box[d.k] || {});
+    if (!R || R.mode !== 'online') return;
+    if (d.t === 'pp') { C.pp.incoming(R.pp, d, R.opp.nick); return; }
+    if (d.t === 'ppnull') { C.pp.nulled(R.pp); return; }
+    if (d.t === 'kx') { R.extra.opp += Math.max(-3, Math.min(3, +d.v || 0)); redraw(); return; }
+    if (d.t === 'kv') { R.kv[d.k + ':' + (d.rt || 0)] = { v: Math.max(-1, Math.min(3, +d.v)), retry: !!d.retry }; return; }
+    if (d.t === 'lk') { if (R.cur && R.cur.k === d.k && (R.cur.rt || 0) === (+d.rt || 0) && R.cur.mine == null && Array.isArray(d.set)) { R.see = d.set.map((x) => Math.floor(+x)).filter((x) => x >= 0 && x < 6).slice(0, 3); A.render(); } return; }
+    if (!(d.k >= 0)) return;
+    const bk = d.k + ':' + (d.rt || 0), b = (R.box[bk] = R.box[bk] || {});
     if (d.t === 'lock') b.h = +d.h; else if (d.t === 'rev') b.rev = d; else return;
     applyBox();
   }
   function applyBox() {
     const k = R && R.cur; if (!k || R.res) return;
-    const b = R.box && R.box[k.k]; if (!b) return;
+    const b = R.box && R.box[k.k + ':' + (k.rt || 0)]; if (!b) return;
     if (b.h != null && k.lockT == null) k.lockT = b.h;
     if (b.rev && k.lockT != null && k.theirs == null) {
       const c = Math.floor(+b.rev.c); if (!(c >= 0 && c < 6) || C.hashN(c + ':' + String(b.rev.s)) !== k.lockT) { finish('w', 'L’avversario ha inviato una scelta non valida.'); return; }
@@ -163,7 +222,22 @@ window.OPG.reg(function (A, C) {
     document.querySelectorAll('#rsecs .rsec').forEach((g) => g.classList.add('lock'));
     await animate(shot, dive, goal);
     if (!R || R.cur !== k) return;
-    R.kicks.push({ shooter: k.shooter, shot, dive, goal });
+    let v = goal ? 1 : 0, retry = false;
+    const P = C.pp;
+    if (k.shooter === 'me' || R.mode === 'bot') {
+      const who = k.shooter === 'me' ? 'me' : 'them';
+      if (goal) v = P.good(R.pp, who, 10) / 10;
+      else { const r = P.bad(R.pp, who); if (r.retry || r.forgive) retry = true; else if (r.penalty) v = -r.penalty; }
+      v = Math.round(v * 10) / 10;
+      if (R.mode === 'online') C.send({ t: 'kv', k: k.k, rt: k.rt || 0, v, retry: retry ? 1 : 0 });
+    } else {
+      const key = k.k + ':' + (k.rt || 0); for (let i = 0; i < 30 && !R.kv[key]; i++) await C.sleep(100);
+      if (!R || R.cur !== k) return;
+      const got = R.kv[key]; if (got) { v = goal ? got.v : Math.min(0, got.v); retry = got.retry && !goal; }
+    }
+    if (retry) { const fl = document.getElementById('rflash'); if (fl) fl.textContent = 'SI RIPETE!'; await C.sleep(700); if (!R || R.cur !== k) return; newKick(true); R.anim = false; A.render(); loop(); if (R.mode === 'online') applyBox(); return; }
+    R.kicks.push({ shooter: k.shooter, shot, dive, goal, v });
+    if (goal && v !== 1) { const fl = document.getElementById('rflash'); if (fl) { fl.textContent = v > 1 ? 'GOL ×' + v + '!' : 'GOL (' + v + ')'; await C.sleep(600); } }
     const res = decided();
     if (res) { finish(res); return; }
     newKick(); R.anim = false; A.render(); loop(); if (R.mode === 'online') applyBox();
@@ -214,7 +288,7 @@ window.OPG.reg(function (A, C) {
     location.hash = '#rigori'; A.render();
     C.open(m, {
       start: () => ({ first: m.order[Math.random() < 0.5 ? 0 : 1] }),
-      onStart: (d) => { if (!R || R.phase !== 'wait') return; R.phase = 'play'; R.first = d.first === m.myId ? 'me' : 'opp'; R.kicks = []; R.res = null; newKick(); A.render(); loop(); applyBox(); },
+      onStart: (d) => { if (!R || R.phase !== 'wait') return; R.phase = 'play'; R.first = d.first === m.myId ? 'me' : 'opp'; R.kicks = []; R.res = null; ppInit(); newKick(); A.render(); loop(); applyBox(); },
       onMsg,
       onLeft: () => { if (R && !R.res && R.mode === 'online') finish('w', 'L’avversario ha lasciato la partita.'); },
       onFail: () => { R = null; A.render(); },

@@ -284,30 +284,68 @@
     const cell = (v, i) => {
       const win = w && w.line.includes(i);
       const mark = v === 'x' ? '<svg viewBox="0 0 54 54" width="58%" aria-hidden="true"><path d="M8 8 L46 46 M46 8 L8 46" stroke="var(--ft)" stroke-width="7"/></svg>' : v === 'o' ? '<svg viewBox="0 0 54 54" width="58%" aria-hidden="true"><circle cx="27" cy="27" r="19" fill="none" stroke="#F2F0EB" stroke-width="7"/></svg>' : '';
-      return '<button data-act="cell" data-v="' + i + '" aria-label="' + (v ? v.toUpperCase() : 'Casella libera ' + (i + 1)) + '" ' + (!myTurn || v ? 'disabled' : '') + ' style="border:0;display:grid;place-items:center;background:' + (win ? 'var(--fi)' : '#080808') + ';cursor:' + (myTurn && !v ? 'pointer' : 'default') + '">' + mark + '</button>';
+      const blk = myTurn && !v && ((m.block && m.block.includes(i)) || (m.restrict && !m.restrict.includes(i))), hl = myTurn && !v && m.hint && m.hint.includes(i), th = !v && m.threat === i;
+      return '<button class="' + (blk ? 'tr-blk' : '') + (hl ? ' tr-hint' : '') + (th ? ' tr-th' : '') + '" data-act="cell" data-v="' + i + '" aria-label="' + (v ? v.toUpperCase() : 'Casella libera ' + (i + 1)) + '" ' + (!myTurn || v ? 'disabled' : '') + ' style="border:0;display:grid;place-items:center;background:' + (win ? 'var(--fi)' : '#080808') + ';cursor:' + (myTurn && !v ? 'pointer' : 'default') + '">' + mark + '</button>';
     };
     return '<div class="stack fade">' +
       '<div class="row" style="align-items:flex-end"><div><p class="lbl acc" style="margin:0">' + (m.cpu ? 'Allenamento · Tris' : 'Arena · Tris classificata') + '</p><h1 class="h-l" style="margin-top:4px">' + title + '</h1></div><span class="lbl" style="padding-bottom:6px">' + (mySide === 'x' ? 'Sei X' : 'Sei O') + '</span></div>' +
       '<div class="grid3" style="align-items:center;text-align:center"><div>' + av(me.av, me.fac, 72, me.frame) + '<p style="margin:6px 0 0;font:400 20px/1 var(--D);text-transform:uppercase">' + esc(me.nick) + '</p><p class="muted" style="margin:2px 0 0">' + fmt(me.forza) + '</p></div><div style="font:400 44px/1 var(--D);color:#6A6A6A">VS</div><div>' + oppAv + '<p style="margin:6px 0 0;font:400 20px/1 var(--D);text-transform:uppercase">' + oppName + '</p><p class="muted" style="margin:2px 0 0">' + (m.cpu ? '—' : fmt(opp.forza)) + '</p></div></div>' +
       '<div style="height:4px;background:#1E1E1E"><div style="height:4px;background:var(--f);transition:width .3s;width:' + (m.over ? 100 : myTurn ? 100 : 35) + '%"></div></div>' +
       '<div style="margin:0 auto;width:100%;max-width:300px;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#2A2A2A">' + m.b.map(cell).join('') + '</div>' +
+      (!m.over && m.pp ? window.OP_PPC.btn(m.pp) : '') +
       (m.over ? '<div class="stack" style="border-top:1px solid var(--hl);padding-top:18px">' + (m.delta != null ? '<p style="margin:0;font:400 48px/1 var(--D);color:' + (m.delta >= 0 ? 'var(--ft)' : '#E5484D') + '">' + (m.delta > 0 ? '+' : '') + m.delta + ' FORZA</p>' + (m.bonus ? '<p class="acc" style="margin:4px 0 0;font-weight:600">Bonus serie: +' + m.bonus + '</p>' : '') : '') + (m.note ? '<p class="muted">' + esc(m.note) + '</p>' : '') +
         btn(m.cpu ? 'Rigioca' : 'Rivincita', 'again') + '</div>' : '') +
       '<div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="ghost" data-act="leave">Esci</button>' + (!m.over && !m.cpu ? '<button class="ghost" data-act="quit">Arrenditi</button>' : '<a class="ghost" href="#classifica">Classifica</a>') + '</div>' +
       '</div>';
   }
 
+  // ---- Passpartout nel tris: ogni famiglia diventa un effetto sulla griglia ----
+  function trisPP(m) {
+    const P = window.OP_PPC; if (!P) return;
+    Object.assign(m, { dbl: 0, dblB: 0, block: [], blockB: [], restrict: null, restrictB: null, cutMe: 0, cutThem: 0, hint: null });
+    const opp = m.cpu ? { fac: '#6C727F', nick: 'CPU' } : { fac: (m.opp && m.opp.fac) || '#FFFFFF', nick: (m.opp && m.opp.nick) || 'Avversario' };
+    const fx = (pw, ben, k) => {
+      const p = P.scale(pw.p, k || 1), f = pw.f, mine = ben === 'me', other = mine ? 'them' : 'me';
+      const freeCells = () => m.b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+      const best = (side) => cpuMove(m.b, side, true);
+      if (f === 'bonus' || f === 'doppio') { const val = f === 'doppio' ? (p.x - 1) : (p.v * (p.rep || 1)); if (val >= 0.45) { if (mine) m.dbl = 1; else m.dblB = 1; } else { if (mine) m.hint = [best(m.side)]; } }
+      if (f === 'tempo') { if (p.opp || p.frz) { const tgt = other === 'me' ? m.side : (m.side === 'x' ? 'o' : 'x'), c = best(tgt); if (c != null) { if (other === 'me') m.block = [c]; else m.blockB = [c]; } } if (p.me && mine) m.hint = [best(m.side)]; }
+      if (f === 'indizio' || f === 'occhio') { if (mine) { const b1 = best(m.side), b2 = best(m.side === 'x' ? 'o' : 'x'); const lvl = p.lvl || 1; m.hint = lvl >= 2 ? [b1] : [b1, freeCells().filter((i) => i !== b1).sort(() => Math.random() - 0.5)[0]].filter((x) => x != null); if (f === 'occhio') m.threat = b2; } }
+      if (f === 'scudo' || f === 'chance') { if (mine) m.cutThem = 1; else m.cutMe = 1; }
+      if (f === 'sabot') { const fr = freeCells().sort(() => Math.random() - 0.5), keep = fr.slice(0, Math.max(1, Math.ceil(fr.length / 2))); if (other === 'me') m.restrict = keep; else m.restrictB = keep; }
+      render();
+    };
+    m.pp = P.ctx({
+      key: 'tris', online: !m.cpu, me: { fac: me.fac, nick: me.nick }, opps: [opp], mates: [],
+      phase: () => m.b.filter(Boolean).length / 6,
+      behind: () => false,
+      can: () => !m.over && m.turn === m.side && !m.waiting,
+      say: (pw, k) => { const f = pw.f, p = P.scale(pw.p, k || 1); if (f === 'bonus' || f === 'doppio') return (f === 'doppio' ? p.x - 1 : p.v * (p.rep || 1)) >= 0.45 ? 'doppia mossa (la seconda non può chiudere il tris)' : 'ti mostro la mossa migliore'; if (f === 'tempo') return p.opp || p.frz ? 'blocchi la casella migliore all’avversario' : 'ti mostro la mossa migliore'; if (f === 'indizio') return 'ti mostro la mossa migliore'; if (f === 'occhio') return 'vedi dove l’avversario vuole giocare'; if (f === 'scudo' || f === 'chance') return 'il prossimo tris dell’avversario viene annullato'; if (f === 'sabot') return 'l’avversario può giocare solo in metà delle caselle'; return pw.desc; },
+      send: (d) => m.room && m.room.emit('tpp', d).catch(() => {}),
+      onApply: (pw, origin) => { const k = 1; if (origin === 'mine') fx(pw, 'me', k); else fx(pw, 'them', k); },
+      hook: {},
+    });
+    P.use(m.pp);
+  }
   function startCpu(level) {
     const side = Math.random() < 0.5 ? 'x' : 'o';
     S.match = { cpu: level, side, b: Array(9).fill(''), turn: 'x', over: false };
+    trisPP(S.match);
     render();
     if (side === 'o') setTimeout(cpuTurn, 450);
   }
   function cpuTurn() {
     const m = S.match; if (!m || !m.cpu || m.over) return;
     const cs = m.side === 'x' ? 'o' : 'x';
-    const i = cpuMove(m.b, cs, m.cpu === 'hard');
-    m.b[i] = cs; m.turn = m.side; checkEnd(); render();
+    if (m.pp && !m.pp.botUsed && m.b.filter(Boolean).length >= 2) window.OP_PPC.botTick(m.pp, '#6C727F', 'CPU', true);
+    let i = cpuMove(m.b, cs, m.cpu === 'hard');
+    const banned = new Set(m.blockB || []), allowed = m.restrictB; m.blockB = []; m.restrictB = null;
+    if (banned.has(i) || (allowed && !allowed.includes(i))) { const fr = m.b.map((v, j) => (v ? -1 : j)).filter((j) => j >= 0 && !banned.has(j) && (!allowed || allowed.includes(j))); i = fr.length ? fr[Math.floor(Math.random() * fr.length)] : i; }
+    const t = m.b.slice(); t[i] = cs;
+    if (m.cutThem && winner(t)?.s === cs) { m.cutThem = 0; m.turn = m.side; toast('Scudo: il tris della CPU è annullato!'); render(); return; }
+    m.b[i] = cs;
+    if (m.dblB && !winner(m.b)) { m.dblB = 0; const fr = m.b.map((v, j) => (v ? -1 : j)).filter((j) => j >= 0 && winner(Object.assign(m.b.slice(), { [j]: cs }))?.s !== cs); if (fr.length) { m.b[fr[Math.floor(Math.random() * fr.length)]] = cs; toast('La CPU fa una doppia mossa'); } }
+    m.turn = m.side; checkEnd(); render();
   }
   function checkEnd() {
     const m = S.match, w = winner(m.b);
@@ -322,6 +360,15 @@
   }
   function play(i) {
     const m = S.match; if (!m || m.over || m.waiting || m.b[i] || m.turn !== m.side) return;
+    if (m.block && m.block.includes(i)) return toast('Casella bloccata dal Passpartout avversario');
+    if (m.restrict && !m.restrict.includes(i)) return toast('Sabotaggio: puoi giocare solo nelle caselle accese');
+    const t = m.b.slice(); t[i] = m.side;
+    m.hint = null; m.threat = null;
+    if (m.cutMe && winner(t)?.s === m.side) { m.cutMe = 0; m.block = []; m.restrict = null; m.turn = m.side === 'x' ? 'o' : 'x'; m.seq = (m.seq || 0) + 1; toast('Il tuo tris è stato annullato dallo Scudo avversario!'); if (m.cpu) { render(); setTimeout(cpuTurn, 500); return; } m.room?.emit('move', { b: m.b.join(','), turn: m.turn, seq: m.seq }).catch(() => {}); render(); return; }
+    m.block = []; m.restrict = null;
+    if (m.dbl && !winner(t)) { m.dbl = 0; m.b[i] = m.side; m.dblArmed = true; m.seq = (m.seq || 0) + 1; toast('Doppia mossa: piazza il secondo segno'); if (!m.cpu) m.room?.emit('move', { b: m.b.join(','), turn: m.turn, seq: m.seq }).catch(() => {}); render(); return; }
+    if (m.dblArmed && winner(t)?.s === m.side) return toast('Con la doppia mossa la seconda non può chiudere il tris');
+    m.dblArmed = false;
     m.b[i] = m.side; m.turn = m.side === 'x' ? 'o' : 'x'; m.seq = (m.seq || 0) + 1;
     checkEnd();
     if (m.cpu) { render(); if (!m.over) setTimeout(cpuTurn, 380 + Math.random() * 300); return; }
@@ -360,6 +407,7 @@
     S.seek = false;
     const o = oppPeer.presence || {};
     S.match = { name, side, b: Array(9).fill(''), turn: 'x', over: false, seq: 0, opp: { nick: o.nick, fac: o.fac, forza: o.forza, av: o.av, frame: o.frame }, oppPeer: oppPeer.peer, waiting: true };
+    trisPP(S.match);
     setPresence(); location.hash = '#tris'; render();
     try {
       const r = await room.join(name);
@@ -374,6 +422,7 @@
         mm.b = b; mm.turn = d.turn === 'x' ? 'x' : 'o'; mm.seq = d.seq; mm.waiting = false;
         checkEnd(); render();
       });
+      r.on('tpp', (msg) => { const mm = S.match; if (!mm || mm.name !== name || msg.sameTab || !mm.pp) return; const d = msg.data || {}; if (d.t === 'ppnull') window.OP_PPC.nulled(mm.pp); else window.OP_PPC.incoming(mm.pp, d, (mm.opp && mm.opp.nick) || 'Avversario'); render(); });
       r.on('again', (msg) => { const mm = S.match; if (!mm || msg.sameTab) return; mm.oppAgain = true; if (mm.meAgain) resetOnline(); else { toast('L’avversario vuole la rivincita'); } });
       r.on('quit', (msg) => { const mm = S.match; if (!mm || msg.sameTab || mm.over) return; oppLeft('L’avversario si è arreso.'); });
       r.onPeers((ch) => {
@@ -389,7 +438,7 @@
     m.over = true; m.res = 'w'; m.note = note;
     const r = applyResult('tris', 'w', m.opp?.forza, 0.6); m.delta = r.delta; m.bonus = r.bonus; ledger('Vittoria in Arena', 20); saveMe(); render();
   }
-  function resetOnline() { const m = S.match; m.b = Array(9).fill(''); m.turn = 'x'; m.over = false; m.seq = (m.seq || 0) + 100; m.side = m.side === 'x' ? 'o' : 'x'; m.meAgain = m.oppAgain = false; m.delta = null; m.bonus = 0; m.note = ''; render(); }
+  function resetOnline() { const m = S.match; trisPP(m); m.b = Array(9).fill(''); m.turn = 'x'; m.over = false; m.seq = (m.seq || 0) + 100; m.side = m.side === 'x' ? 'o' : 'x'; m.meAgain = m.oppAgain = false; m.delta = null; m.bonus = 0; m.note = ''; render(); }
   function leaveMatch() { const m = S.match; if (m?.room) m.room.leave().catch(() => {}); S.match = null; setPresence(); render(); }
 
   // ---------- QUIZ: 1v1 fino a 4v4, online o contro bot ----------
@@ -532,7 +581,7 @@
       const left = z.T + (z.ext || 0) - (Date.now() - z.t0) / 1000;
       const ring = $('#qring'), num = $('#qnum');
       if (left <= 0) { if (z.ans[z.myId][z.idx] == null) answer(-1); else nextQ(); return; }
-      if (z.pp && !z.pp.used) window.OP_PPC.auto(z.pp);
+      if (z.pp && !z.pp.used) { window.OP_PPC.auto(z.pp); window.OP_PPC.tick(z.pp); }
       if (ring) { const c = 2 * Math.PI * 52; ring.setAttribute('stroke-dasharray', (c * Math.min(1, left / z.T)) + ' ' + c); ring.setAttribute('stroke', left < 5 ? '#E5484D' : 'var(--f)'); }
       if (num) num.textContent = String(Math.ceil(left)).padStart(2, '0');
     }, 100);

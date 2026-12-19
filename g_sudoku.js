@@ -1,7 +1,7 @@
-// OUTPLAY · Sudoku a duello: stessa griglia per i due, vince chi la chiude prima. Errore = +10 secondi.
+// OUTPLAY · Sudoku a duello: stessa griglia per i due, vince chi la chiude prima. Errore = 6 secondi fermo.
 window.OPG.reg(function (A, C) {
   const { G } = C, esc = A.esc;
-  const PEN = 10000;
+  const PEN = 6000;
   // ---------- generatore (soluzione unica) ----------
   const BOX = (i) => Math.floor(Math.floor(i / 9) / 3) * 3 + Math.floor((i % 9) / 3);
   function count(g, limit) {
@@ -50,34 +50,90 @@ window.OPG.reg(function (A, C) {
     const pz = make(o.seed, o.plvl);
     S = Object.assign({ g: pz.p.slice(), giv: pz.p.map((x) => !!x), sol: pz.sol, notes: Array.from({ length: 81 }, () => new Set()), sel: -1, notesMode: false, err: 0, t0: Date.now(), done: false, res: null, oppP: 0, oppDone: false, oppMs: 0, wrote: -1 }, o);
     S.need = S.g.filter((x) => !x).length;
+    S.lockU = 0; S.carry = 0; S.botShift = 0; S.botSlow = 1; S.notesAll = 0;
+    if (S.mode !== 'daily') ppInit();
     location.hash = '#sudoku'; A.render(); loop();
     if (S.mode === 'bot') botRun();
   }
-  const elapsed = () => (S.done ? S.ms : Date.now() - S.t0 + S.err * PEN);
+  // ---------- Passpartout ----------
+  function ppInit() {
+    S.pp = C.pp.ctx({
+      key: 'sudoku', online: S.mode === 'online', me: { fac: A.me.fac, nick: A.me.nick }, opps: [S.opp], mates: [],
+      phase: () => progress() / 100,
+      behind: () => progress() < S.oppP - 5,
+      can: () => !S.res && !S.done,
+      say: (pw, k) => say(pw, k),
+      hook: {
+        time(who, s) { if (who === 'me') { if (s > 0) autoFill(Math.max(1, Math.ceil(s / 5))); else lock(-s); } else S.botShift += Math.abs(s) * 1000; },
+        freeze(who, s) { if (who === 'me') lock(s); else S.botShift += s * 1000; },
+        hint(lvl) { autoFill(lvl); },
+        peek(lvl) { S.notesAll = lvl; fillNotes(lvl); paint(); },
+        scramble(who) { if (who === 'me') { S.notes.forEach((n) => n.clear()); lock(2); const g = document.getElementById('sdgrid'); if (g) { g.classList.remove('pp-scr'); void g.offsetWidth; g.classList.add('pp-scr'); } } else S.botSlow *= 1.15; },
+        glitch(who, s) { if (who !== 'me') S.botShift += s * 1000; },
+        now(who, f) { if (who === 'me') autoFill(Math.max(1, Math.round(f * 2))); else S.botShift -= f * 12000; },
+      },
+    });
+    C.pp.use(S.pp);
+  }
+  function say(pw, k) {
+    const p = C.pp.scale(pw.p, k || 1), f = pw.f;
+    if (f === 'tempo') return [p.me && 'riempie ' + Math.max(1, Math.ceil(p.me / 5)) + ' caselle', p.opp && 'avversario fermo ' + p.opp + ' s', p.frz && 'avversario fermo ' + p.frz + ' s'].filter(Boolean).join(', ');
+    if (f === 'bonus') return p.now ? 'riempie ' + Math.max(1, Math.round(p.v * 2)) + ' caselle subito' : 'i prossimi numeri giusti riempiono caselle extra';
+    if (f === 'indizio') return 'rivela ' + p.lvl + ' casell' + (p.lvl > 1 ? 'e' : 'a');
+    if (f === 'scudo') return p.blk ? 'l’avversario si blocca al prossimo numero' : 'il prossimo errore non ti blocca';
+    if (f === 'doppio') return 'il prossimo numero giusto ne vale ' + Math.round(p.x);
+    if (f === 'chance') return 'il prossimo errore non ti blocca';
+    if (f === 'occhio') return 'vedi le note giuste ' + (p.lvl >= 3 ? 'su tutta la griglia' : p.lvl === 2 ? 'su riga e riquadro' : 'in un riquadro');
+    if (f === 'sabot') return p.cut ? 'l’avversario si blocca al prossimo numero' : 'note cancellate e avversario fermo';
+    return pw.desc;
+  }
+  function lock(s) { S.lockU = Math.max(S.lockU, Date.now()) + s * 1000; paint(); setTimeout(() => S && paint(), s * 1000 + 60); }
+  function autoFill(n) {
+    const empty = S.g.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+    empty.sort((a, b) => cands(a).length - cands(b).length);
+    empty.slice(0, n).forEach((i, k) => setTimeout(() => { if (!S || S.res || S.g[i]) return; S.g[i] = S.sol[i]; S.notes[i].clear(); S.wrote = i; paint(); afterPut(); }, k * 260));
+  }
+  function cands(i) { const out = []; for (let d = 1; d <= 9; d++) if (ok(S.g, i, d)) out.push(d); return out; }
+  function fillNotes(lvl) {
+    const sel = S.sel >= 0 ? S.sel : S.g.findIndex((x) => !x);
+    for (let i = 0; i < 81; i++) { if (S.g[i]) continue; const inBox = BOX(i) === BOX(sel), inRow = Math.floor(i / 9) === Math.floor(sel / 9); if (lvl >= 3 || inBox || (lvl === 2 && inRow)) { S.notes[i] = new Set(cands(i)); } }
+  }
+  function afterPut() {
+    if (S.mode === 'online') C.send({ t: 'sp', p: progress(), e: S.err });
+    if (S.g.every((x) => x) && !S.done) { S.done = true; S.ms = Date.now() - S.t0; if (S.mode === 'online') C.send({ t: 'sd', ms: S.ms }); finish(S.mode === 'daily' ? 'w' : (S.oppDone ? 'l' : 'w')); }
+  }
+  const elapsed = () => (S.done ? S.ms : Date.now() - S.t0);
   const fmtT = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
   const progress = () => Math.round((1 - S.g.filter((x) => !x).length / S.need) * 100);
-  function loop() { clearInterval(tm); tm = setInterval(() => { if (!S || S.res) return; const el = document.getElementById('sdclock'); if (el) el.textContent = fmtT(elapsed()); }, 300); }
+  function loop() { clearInterval(tm); tm = setInterval(() => { if (!S || S.res) return; const el = document.getElementById('sdclock'); if (el) el.textContent = fmtT(elapsed()); if (S.pp && !S.pp.used) { C.pp.auto(S.pp); C.pp.tick(S.pp); } }, 300); }
   function put(d) {
     if (!S || S.done || S.res || S.sel < 0 || S.giv[S.sel] || S.g[S.sel]) return;
     const i = S.sel;
     if (S.notesMode) { const n = S.notes[i]; n.has(d) ? n.delete(d) : n.add(d); paint(); return; }
+    if (Date.now() < S.lockU) { A.toast('Sei fermo ancora ' + Math.ceil((S.lockU - Date.now()) / 1000) + ' s'); return; }
     if (S.sol[i] !== d) {
-      S.err++; const c = document.querySelector('.sd-c[data-v="' + i + '"]'); if (c) { c.classList.remove('bad'); void c.offsetWidth; c.classList.add('bad'); }
-      A.toast('Sbagliato: +10 secondi');
+      const c = document.querySelector('.sd-c[data-v="' + i + '"]'); if (c) { c.classList.remove('bad'); void c.offsetWidth; c.classList.add('bad'); }
+      const r = S.pp ? C.pp.bad(S.pp, 'me') : {};
+      if (r.retry || r.forgive) { A.toast(r.retry ? 'Seconda chance: nessun blocco' : 'Scudo: nessun blocco'); if (r.give) S.pp.M.me.goods.push({ add: r.give }); return; }
+      S.err++; lock(PEN / 1000 * (1 + (r.penalty || 0)));
+      A.toast('Sbagliato: fermo ' + Math.round(PEN / 1000 * (1 + (r.penalty || 0))) + ' secondi');
       if (S.mode === 'online') C.send({ t: 'sp', p: progress(), e: S.err });
       return;
     }
     S.g[i] = d; S.notes[i].clear(); S.wrote = i;
+    if (S.pp) { const v = C.pp.good(S.pp, 'me', 10); if (v < 10) lock((10 - v) / 10 * 6); else { S.carry += (v - 10) / 10; const n = Math.floor(S.carry + 1e-6); if (n > 0) { S.carry -= n; setTimeout(() => autoFill(n), 300); } } }
     // togli le note di quel numero da riga, colonna e riquadro
     for (let k = 0; k < 81; k++) if (Math.floor(k / 9) === Math.floor(i / 9) || k % 9 === i % 9 || BOX(k) === BOX(i)) S.notes[k].delete(d);
     if (S.mode === 'online') C.send({ t: 'sp', p: progress(), e: S.err });
-    if (S.g.every((x) => x)) { S.done = true; S.ms = Date.now() - S.t0 + S.err * PEN; if (S.mode === 'online') C.send({ t: 'sd', ms: S.ms }); finish(S.mode === 'daily' ? 'w' : (S.oppDone ? 'l' : 'w')); return; }
+    if (S.g.every((x) => x)) { S.done = true; S.ms = Date.now() - S.t0; if (S.mode === 'online') C.send({ t: 'sd', ms: S.ms }); finish(S.mode === 'daily' ? 'w' : (S.oppDone ? 'l' : 'w')); return; }
     paint();
   }
   function erase() { if (!S || S.sel < 0 || S.giv[S.sel]) return; S.notes[S.sel].clear(); paint(); }
   function botRun() {
     const T = { 1: 300000, 2: 480000, 3: 720000 }[S.plvl] * { easy: 1.45, mid: 1.0, hard: 0.72 }[S.lvl] * (0.85 + Math.random() * 0.3), game = S;
-    const step = () => { if (S !== game || S.res) return; const t = Date.now() - S.t0, p = Math.min(100, Math.round(100 * Math.pow(t / T, 0.9))); S.oppP = p; paintOpp(); if (p >= 100) { S.oppDone = true; S.oppMs = t; if (!S.done) finish('l'); return; } setTimeout(step, 2500 + Math.random() * 2500); };
+    if (S.pp) setTimeout(() => { if (S === game && !S.res) C.pp.botTick(S.pp, S.opp.fac, S.opp.nick, true); }, T * (0.4 + Math.random() * 0.3));
+    let last = Date.now(), tt = 0;
+    const step = () => { if (S !== game || S.res) return; const now = Date.now(); tt += (now - last) / (S.botSlow || 1); last = now; if (S.botShift) { tt -= S.botShift; S.botShift = 0; } tt = Math.max(0, tt); const t = tt, p = Math.min(100, Math.round(100 * Math.pow(t / T, 0.9))); S.oppP = p; paintOpp(); if (p >= 100) { S.oppDone = true; S.oppMs = t; if (!S.done) finish('l'); return; } setTimeout(step, 2500 + Math.random() * 2500); };
     setTimeout(step, 3000);
   }
   function finish(res, note) {
@@ -101,7 +157,7 @@ window.OPG.reg(function (A, C) {
     const inner = v ? String(v) : S.notes[i].size ? '<span class="sd-n">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => '<i>' + (S.notes[i].has(d) ? d : '') + '</i>').join('') + '</span>' : '';
     return '<button class="' + cls + '" data-act="sdcell" data-v="' + i + '" aria-label="Riga ' + (Math.floor(i / 9) + 1) + ' colonna ' + (i % 9 + 1) + (v ? ', ' + v : ', vuota') + '">' + inner + '</button>';
   }
-  function paint() { const b = document.getElementById('sdgrid'); if (b) b.innerHTML = S.g.map((_, i) => cell(i)).join(''); const pad = document.getElementById('sdpad'); if (pad) pad.innerHTML = padHtml(); const pr = document.getElementById('sdmine'); if (pr) pr.style.width = progress() + '%'; S.wrote = -1; }
+  function paint() { const b = document.getElementById('sdgrid'); if (b) { b.innerHTML = S.g.map((_, i) => cell(i)).join(''); b.classList.toggle('pp-frz', Date.now() < (S.lockU || 0)); } const pad = document.getElementById('sdpad'); if (pad) pad.innerHTML = padHtml(); const pr = document.getElementById('sdmine'); if (pr) pr.style.width = progress() + '%'; S.wrote = -1; }
   function paintOpp() { const el = document.getElementById('sdopp'); if (el) el.style.width = S.oppP + '%'; const t = document.getElementById('sdoppt'); if (t) t.textContent = S.oppP + '%'; }
   function padHtml() { const left = (d) => 9 - S.g.filter((x) => x === d).length; return [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => '<button class="sd-k" data-act="sdnum" data-v="' + d + '" ' + (left(d) <= 0 ? 'disabled' : '') + '>' + d + '<small>' + Math.max(0, left(d)) + '</small></button>').join('') + '<button class="sd-k fn' + (S.notesMode ? ' on' : '') + '" data-act="sdnotes">Note</button><button class="sd-k fn" data-act="sderase">Cancella</button>'; }
   function vGame() {
@@ -110,14 +166,14 @@ window.OPG.reg(function (A, C) {
     const daily = S.mode === 'daily';
     const head = daily ? '<div class="row"><div><p class="lbl acc" style="margin:0">Sudoku del giorno</p><p class="muted" style="margin:4px 0 0">Uguale per tutti, livello medio.</p></div><b id="sdclock" style="font:400 30px/1 var(--D)">0:00</b></div>' :
       '<div class="stack" style="--g:6px"><div class="row"><span class="lbl">' + (S.mode === 'online' ? 'Classificata' : 'Bot ' + C.LEVELS[S.lvl].toLowerCase()) + ' · livello ' + S.plvl + '</span><b id="sdclock" style="font:400 30px/1 var(--D)">0:00</b></div>' +
-      '<div class="sd-race"><span>Tu</span><div><i id="sdmine" style="width:' + progress() + '%"></i></div><b>' + (S.err ? '+' + S.err * 10 + 's' : '') + '</b></div><div class="sd-race opp"><span>' + esc(S.opp.nick) + '</span><div><i id="sdopp" style="width:' + S.oppP + '%"></i></div><b id="sdoppt">' + S.oppP + '%</b></div></div>';
+      '<div class="sd-race"><span>Tu</span><div><i id="sdmine" style="width:' + progress() + '%"></i></div><b>' + (S.err ? S.err + ' err' : '') + '</b></div><div class="sd-race opp"><span>' + esc(S.opp.nick) + '</span><div><i id="sdopp" style="width:' + S.oppP + '%"></i></div><b id="sdoppt">' + S.oppP + '%</b></div></div>';
     const end = S.res ? (daily ? '<div class="stack" style="--g:10px;border-top:1px solid var(--hl2);padding-top:16px"><h2 class="h-l">Risolto in ' + fmtT(S.ms) + '</h2><p class="muted" style="margin:0">' + (S.err ? S.err + ' errori (+' + S.err * 10 + 's). ' : 'Zero errori. ') + esc(S.note || '') + '</p><button class="ghost" data-act="sdleave">Indietro</button></div>' : C.endBlock({ res: S.res, kicker: 'Sudoku', score: S.done ? fmtT(S.ms) : '', delta: S.delta, bonus: S.bonus, note: S.note, again: 'sdagain', back: 'sdleave' })) : '';
-    return '<div class="stack fade" style="--g:14px">' + head + '<div class="sd-paper"><div id="sdgrid" class="sd-g">' + S.g.map((_, i) => cell(i)).join('') + '</div></div>' + end + (S.res ? '' : '<div id="sdpad" class="sd-pad">' + padHtml() + '</div><button class="ghost" data-act="sdleave">' + (S.mode === 'online' ? 'Arrenditi' : 'Esci') + '</button>') + '</div>';
+    return '<div class="stack fade" style="--g:14px">' + head + '<div class="sd-paper"><div id="sdgrid" class="sd-g' + (Date.now() < (S.lockU || 0) ? ' pp-frz' : '') + '">' + S.g.map((_, i) => cell(i)).join('') + '</div></div>' + end + (S.res ? '' : (S.pp ? C.pp.btn(S.pp) : '') + '<div id="sdpad" class="sd-pad">' + padHtml() + '</div><button class="ghost" data-act="sdleave">' + (S.mode === 'online' ? 'Arrenditi' : 'Esci') + '</button>') + '</div>';
   }
   function vMode() {
     const d = A.me.seen?.sudoku, today = d && d.d === A.today();
     const daily = '<section class="stack" style="--g:10px"><p class="lbl">Sudoku del giorno · da solo</p>' + (today ? '<div class="tint"><b class="acc">Fatto in ' + fmtT(d.ms) + '.</b> <span class="muted">Il prossimo a mezzanotte.</span></div>' : '<button class="ghost" data-act="sddaily">Gioca il sudoku di oggi</button>') + '</section>';
-    return C.modeView({ key: 'sudoku', kicker: 'Logica · 1v1', title: 'Sudoku', desc: 'Stessa griglia, stesso momento. Vedi la barra dell’avversario ma non i suoi numeri. Ogni errore costa 10 secondi. Vince chi la chiude per primo. Più vinci, più le griglie diventano difficili (livello ' + myLvl() + ' di 3).', n: 1, lvl: ui.lvl, actL: 'sdlvl', actBot: 'sdbot', actSeek: 'sdseek', extra: daily, hero: '<div class="sd-paper" style="max-width:220px;pointer-events:none;transform:rotate(-2deg)"><div class="sd-g">' + '530070000600195000098000060800060003400803001700020006060000280000419005000080079'.split('').map((x, i) => '<span class="sd-c' + (x !== '0' ? ' giv' : '') + ((i % 9) % 3 === 2 && i % 9 !== 8 ? ' br' : '') + (Math.floor(i / 9) % 3 === 2 && Math.floor(i / 9) !== 8 ? ' bb' : '') + '">' + (x !== '0' ? x : '') + '</span>').join('') + '</div></div>' });
+    return C.modeView({ key: 'sudoku', kicker: 'Logica · 1v1', title: 'Sudoku', desc: 'Stessa griglia, stesso momento. Vedi la barra dell’avversario ma non i suoi numeri. Ogni errore ti blocca per 6 secondi. Vince chi la chiude per primo. Più vinci, più le griglie diventano difficili (livello ' + myLvl() + ' di 3).', n: 1, lvl: ui.lvl, actL: 'sdlvl', actBot: 'sdbot', actSeek: 'sdseek', extra: daily, hero: '<div class="sd-paper" style="max-width:220px;pointer-events:none;transform:rotate(-2deg)"><div class="sd-g">' + '530070000600195000098000060800060003400803001700020006060000280000419005000080079'.split('').map((x, i) => '<span class="sd-c' + (x !== '0' ? ' giv' : '') + ((i % 9) % 3 === 2 && i % 9 !== 8 ? ' br' : '') + (Math.floor(i / 9) % 3 === 2 && Math.floor(i / 9) !== 8 ? ' bb' : '') + '">' + (x !== '0' ? x : '') + '</span>').join('') + '</div></div>' });
   }
 
   // ---------- online ----------
@@ -128,7 +184,7 @@ window.OPG.reg(function (A, C) {
     C.open(m, {
       start: () => ({ seed: Math.floor(Math.random() * 1e9), lvl }),
       onStart: (d) => { if (!S || S.phase !== 'wait') return; start({ mode: 'online', opp, seed: +d.seed, plvl: Math.max(1, Math.min(3, +d.lvl || 2)) }); },
-      onMsg: (peer, d) => { if (!S || S.res || S.mode !== 'online') return; if (d.t === 'sp') { S.oppP = Math.max(0, Math.min(100, +d.p || 0)); paintOpp(); } if (d.t === 'sd') { S.oppDone = true; S.oppP = 100; S.oppMs = +d.ms || 0; paintOpp(); if (!S.done) finish('l', S.opp.nick + ' ha chiuso la griglia prima di te.'); } },
+      onMsg: (peer, d) => { if (!S || S.res || S.mode !== 'online') return; if (d.t === 'pp') { C.pp.incoming(S.pp, d, S.opp.nick); return; } if (d.t === 'ppnull') { C.pp.nulled(S.pp); return; } if (d.t === 'sp') { S.oppP = Math.max(0, Math.min(100, +d.p || 0)); paintOpp(); } if (d.t === 'sd') { S.oppDone = true; S.oppP = 100; S.oppMs = +d.ms || 0; paintOpp(); if (!S.done) finish('l', S.opp.nick + ' ha chiuso la griglia prima di te.'); } },
       onLeft: () => { if (S && !S.res) finish('w', 'L’avversario ha lasciato la partita.'); },
       onFail: () => { S = null; A.render(); },
     });

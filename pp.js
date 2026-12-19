@@ -96,7 +96,7 @@ window.OPG.reg(function (A, C) {
     const ben = origin === 'mine' ? 'me' : 'them', vic = origin === 'mine' ? 'them' : 'me';
     const local = (who) => who === 'me' || !x.online;
     x.last = pw;
-    if (local(ben)) pushMods(x.M[ben], f, p);
+    if (local(ben)) { pushMods(x.M[ben], f, p); if (x.freeErr) { const M = x.M[ben]; M.errs.splice(0).forEach((e) => M.goods.push({ add: (e.give || 0) + 0.6 * (e.forgive || 0) })); M.retries.splice(0).forEach((r) => M.goods.push({ add: 0.6 * r.keep })); M.risk = null; } }
     if (local(vic)) pushVictim(x.M[vic], f, p);
     const call = (fn, ...a) => { if (H[fn]) try { H[fn](...a); } catch (e) { console.warn(e); } };
     if (f === 'tempo' || p.me || p.opp || p.frz) {
@@ -127,6 +127,7 @@ window.OPG.reg(function (A, C) {
     const s = state(x), pw = x.pw, c = glow(pw.c);
     return '<button class="pp-btn ' + s.st + '" data-act="ppgo" style="--pc:' + c + ';--po:' + ink(pw.c) + '"' + (s.st === 'ready' ? '' : ' aria-disabled="true"') + '>' + glyph(pw.f, 26) + '<span class="pp-bt"><b>' + esc(pw.name) + '</b><small>' + esc(s.st === 'ready' && x.say ? x.say(pw) : s.t) + '</small></span><em>PASSPARTOUT</em></button>';
   }
+  function tick(x) { if (!x) return; const st = state(x).st + (x.say && state(x).st === 'ready' ? x.say(x.pw) : ''); if (st !== x._st) { x._st = st; refresh(x); } }
   function refresh(x) { const el = document.querySelector('.pp-btn'); if (!el) return; const t = document.createElement('div'); t.innerHTML = btn(x); el.replaceWith(t.firstChild); }
 
   function fire(x, opts) {
@@ -167,9 +168,9 @@ window.OPG.reg(function (A, C) {
   // l'avversario ha annullato il mio
   function nulled(x) { fizz('Il tuo Passpartout è stato annullato'); x.M.me = blankM(); }
   // bot: usa il suo potere a metà partita circa (solo contro bot)
-  function botTick(x, botFac, who) {
+  function botTick(x, botFac, who, force) {
     if (x.botUsed || x.online) return;
-    const ph = x.phase(); if (ph < 0.35 || Math.random() > 0.35) return;
+    const ph = x.phase(); if (!force && (ph < 0.35 || Math.random() > 0.35)) return;
     x.botUsed = true;
     let pw = of(botFac), r = resolve(x, pw, 'bot');
     if (pw.p.mode === 'null' || pw.p.mode === 'mimic' || pw.p.mode === 'pick') r = { pw: PP.LIST.find((q) => q.f === 'bonus'), k: 1 };
@@ -181,7 +182,7 @@ window.OPG.reg(function (A, C) {
   function auto(x) { if (!x.used && x.pw.p.auto && x.behind && x.behind()) fire(x, { auto: true }); }
 
   window.OP_PPC = null;
-  C.pp = { ctx, btn, fire, incoming, nulled, botTick, auto, good, bad, glyph, of, refresh, state, scale };
+  C.pp = { tick, ctx, btn, fire, incoming, nulled, botTick, auto, good, bad, glyph, of, refresh, state, scale };
   let CUR = null;
   C.pp.use = (x) => { CUR = x; };
   G.acts.ppgo = () => { if (CUR) fire(CUR); };

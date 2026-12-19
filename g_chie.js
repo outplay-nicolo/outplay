@@ -12,13 +12,50 @@ window.OPG.reg(function (A, C) {
     Z = Object.assign({ r: -1, score: {}, res: null, inp: '' }, o);
     Z.list = build(Z.seed);
     Object.keys(Z.players).forEach((id) => { Z.score[id] = 0; });
+    Z.ppLag = 0; Z.extra = 0; Z.lagB = 0; Z.dumb = 0; Z.retry = null; Z.carry = 0;
+    ppInit();
     location.hash = '#chie'; nextRound();
+  }
+  function ppInit() {
+    const mine = Z.players[Z.myId].team, opps = Object.values(Z.players).filter((p) => p.team !== mine), mates = Object.entries(Z.players).filter(([id, p]) => p.team === mine && id !== Z.myId).map(([, p]) => p);
+    Z.pp = C.pp.ctx({
+      key: 'chie', online: Z.mode === 'online', me: { fac: A.me.fac, nick: A.me.nick }, opps, mates,
+      phase: () => (Z.r + (Z.got && Z.got[Z.myId] != null ? 1 : 0)) / ROUNDS,
+      behind: () => teamScore(mine) < teamScore(mine === 'a' ? 'b' : 'a'),
+      can: () => !Z.res && !Z.reveal && Z.got[Z.myId] == null,
+      say: (pw, k) => say(pw, k),
+      hook: {
+        time(who, s, rep) { if (who === 'me') { Z.ppLag += s; Z.end += s * 1000; if (rep > 1) Z.carry = s; } else Z.lagB += Math.max(0, -s); },
+        freeze(who, s) { if (who === 'me') { Z.lock = Math.max(Z.lock, Date.now() + s * 1000); A.render(); setTimeout(() => Z && A.render(), s * 1000 + 50); } else Z.lagB += s; },
+        hint(lvl) { Z.extra += lvl; if (lvl >= 3) Z.initial = true; A.render(); },
+        peek(lvl) { Z.extra += lvl >= 2 ? 2 : 1; A.render(); },
+        scramble(who) { if (who === 'me') { Z.inp = ''; Z.scr = Z.r; A.render(); } else Z.dumb += 0.25; },
+        glitch(who, s) { if (who !== 'me') Z.lagB += s; },
+        now(who, f) { const v = Math.round(100 * f); if (who === 'me') { Z.score[Z.myId] += v; if (Z.mode === 'online') C.send({ t: 'cb', v }); } else { const b = Object.keys(Z.players).find((id) => Z.players[id].bot && Z.players[id].team !== mine); if (b) Z.score[b] += v; } A.render(); },
+        undo() { Z.retry = { keep: 1 }; },
+      },
+    });
+    C.pp.use(Z.pp);
+  }
+  function say(pw, k) {
+    const p = C.pp.scale(pw.p, k || 1), f = pw.f;
+    if (f === 'tempo') return [p.me && 'i punti scendono ' + p.me + ' s più tardi', p.opp && 'avversari rallentati', p.frz && 'avversari bloccati ' + p.frz + ' s'].filter(Boolean).join(', ');
+    if (f === 'bonus') return p.now ? '+' + Math.round(100 * p.v) + ' punti subito' : '+' + Math.round(100 * p.v) + '% sul prossimo indovinato' + (p.rep > 1 ? ' (×' + p.rep + ')' : '');
+    if (f === 'indizio') return 'vedi ' + p.lvl + ' tassell' + (p.lvl > 1 ? 'i' : 'o') + ' di carriera in più' + (p.lvl >= 3 ? ' e l’iniziale' : '');
+    if (f === 'scudo') return p.blk ? 'il prossimo punto avversario vale ' + Math.round(100 * (1 - p.blk)) + '%' : 'un tentativo sbagliato senza blocco';
+    if (f === 'doppio') return 'il prossimo calciatore vale ×' + p.x;
+    if (f === 'chance') return 'sbagli? riprovi subito, senza blocco';
+    if (f === 'occhio') return 'vedi in anticipo un pezzo di carriera';
+    if (f === 'sabot') return p.cut ? 'il prossimo punto avversario vale ' + Math.round(100 * (1 - p.cut)) + '%' : 'avversari confusi e rallentati';
+    return pw.desc;
   }
   function nextRound() {
     Z.r++;
     if (Z.r >= ROUNDS) { finish(); return; }
     const p = FB.P[Z.list[Z.r]];
     Z.cl = clues(p); Z.shown = 1; Z.t0 = Date.now(); Z.got = {}; Z.lock = 0; Z.reveal = false; Z.inp = ''; Z.wrong = '';
+    Z.ppLag = Z.carry || 0; Z.carry = 0; Z.extra = 0; Z.initial = false; Z.scr = -1; Z.retry = null;
+    if (Z.pp && Z.mode === 'bot' && Z.r >= 1) { const foe = Object.values(Z.players).find((q) => q.bot && q.team !== Z.players[Z.myId].team); if (foe) setTimeout(() => Z && !Z.res && C.pp.botTick(Z.pp, foe.fac, foe.nick), 2000 + Math.random() * 4000); }
     Z.end = Z.t0 + STEP * (Z.cl.length - 1) + TAIL;
     if (Z.mode === 'bot') scheduleBots();
     A.render(); loop();
@@ -29,7 +66,8 @@ window.OPG.reg(function (A, C) {
       if (!Z || Z.res || Z.reveal) return;
       const now = Date.now(), want = Math.min(Z.cl.length, 1 + Math.floor((now - Z.t0) / STEP));
       const bar = document.getElementById('zbar'); if (bar) bar.style.width = Math.max(0, (Z.end - now) / (Z.end - Z.t0) * 100) + '%';
-      const pt = document.getElementById('zpts'); if (pt) pt.textContent = Z.got[Z.myId] != null ? 'Preso: +' + Z.got[Z.myId] : 'Vale ' + ptsAt(Z.shown - 1) + ' punti';
+      const pt = document.getElementById('zpts'); if (pt) pt.textContent = Z.got[Z.myId] != null ? 'Preso: +' + Z.got[Z.myId] : 'Vale ' + ptsAt(myStep()) + ' punti';
+      if (Z.pp && !Z.pp.used) { C.pp.auto(Z.pp); C.pp.tick(Z.pp); }
       if (want > Z.shown) { Z.shown = want; A.render(); }
       if (now >= Z.end || allIn()) endRound();
     }, 150);
@@ -42,12 +80,21 @@ window.OPG.reg(function (A, C) {
     A.render();
     setTimeout(() => { if (Z && !Z.res) nextRound(); }, 2600);
   }
+  const myStep = () => Math.min(Z.shown - 1, Math.max(0, Math.floor((Date.now() - Z.t0 - (Z.ppLag || 0) * 1000) / STEP)));
   function guess(pid) {
     if (!Z || Z.reveal || Z.got[Z.myId] != null) return;
-    if (Date.now() < Z.lock) { A.toast('Aspetta un attimo dopo un errore'); return; }
+    if (Date.now() < Z.lock) { A.toast('Aspetta un attimo'); return; }
     const ok = pid === Z.list[Z.r];
-    if (!ok) { Z.lock = Date.now() + 2500; Z.wrong = FB.P[pid].n; Z.inp = ''; A.render(); return; }
-    const pts = ptsAt(Z.shown - 1);
+    if (!ok) {
+      Z.wrong = FB.P[pid].n; Z.inp = '';
+      const r = Z.pp ? (Z.retry ? { retry: true, keep: Z.retry.keep } : C.pp.bad(Z.pp, 'me')) : {};
+      if (r.retry) { Z.retry = { keep: r.keep }; A.toast('Seconda chance: riprova subito'); }
+      else if (r.forgive) { if (r.give) Z.pp.M.me.goods.push({ add: r.give }); A.toast('Scudo: nessun blocco'); }
+      else { Z.lock = Date.now() + 2500; if (r.penalty) { const v = Math.round(100 * r.penalty); Z.score[Z.myId] -= v; if (Z.mode === 'online') C.send({ t: 'cb', v: -v }); } }
+      A.render(); return;
+    }
+    let pts = ptsAt(myStep());
+    if (Z.pp) { pts = C.pp.good(Z.pp, 'me', pts, myStep() <= 2); if (Z.retry) { pts = Math.round(pts * Math.min(1.3, Z.retry.keep)); Z.retry = null; } }
     Z.got[Z.myId] = pts; Z.score[Z.myId] += pts; Z.inp = '';
     if (Z.mode === 'online') C.send({ t: 'ca', r: Z.r, p: pts });
     A.render();
@@ -60,7 +107,10 @@ window.OPG.reg(function (A, C) {
       const prob = { easy: 0.5, mid: 0.7, hard: 0.88 }[lv], at = { easy: [3, 6], mid: [2, 4], hard: [1, 3] }[lv];
       if (Math.random() > prob) return;
       const k = Math.min(Z.cl.length - 1, at[0] + Math.floor(Math.random() * (at[1] - at[0] + 1)));
-      setTimeout(() => { if (!Z || Z.r !== r || Z.reveal || Z.got[id] != null) return; const pts = ptsAt(k); Z.got[id] = pts; Z.score[id] += pts; if (allIn()) endRound(); else A.render(); }, k * STEP + 600 + Math.random() * 2200);
+      const foe = p.team !== Z.players[Z.myId].team;
+      if (foe && Math.random() < (Z.dumb || 0)) return;
+      const go = () => { if (!Z || Z.r !== r || Z.reveal || Z.got[id] != null) return; if (foe && Z.lagB > 0) { const d = Z.lagB; Z.lagB = 0; setTimeout(go, d * 1000); return; } const kk = Math.min(Z.cl.length - 1, Math.floor((Date.now() - Z.t0) / STEP)); let pts = ptsAt(kk); if (foe && Z.pp) pts = C.pp.good(Z.pp, 'them', pts); Z.got[id] = pts; Z.score[id] += pts; if (allIn()) endRound(); else A.render(); };
+      setTimeout(go, k * STEP + 600 + Math.random() * 2200);
     });
   }
   const teamScore = (t) => Object.entries(Z.players).filter(([, p]) => p.team === t).reduce((s, [id]) => s + Z.score[id], 0);
@@ -92,11 +142,13 @@ window.OPG.reg(function (A, C) {
     const p = FB.P[Z.list[Z.r]], got = Z.got[Z.myId] != null, locked = Date.now() < Z.lock;
     return '<div class="stack fade" style="--g:14px">' + strip() +
       '<div class="zc-stage"><div class="row" style="align-items:flex-start"><div><p class="lbl acc" style="margin:0">Calciatore ' + (Z.r + 1) + ' di ' + ROUNDS + '</p><h1 class="h-m" style="font-size:40px;margin-top:6px">' + (Z.reveal ? esc(p.n) : 'Chi è?') + '</h1><p id="zpts" class="muted" style="margin:4px 0 0">' + (got ? 'Preso: +' + Z.got[Z.myId] : 'Vale ' + ptsAt(Z.shown - 1) + ' punti') + '</p></div>' + silhouette(p) + '</div>' +
-      '<div class="zc-line">' + Z.cl.slice(0, Z.reveal ? Z.cl.length : Z.shown).map((c, i, arr) => card(c, i, !Z.reveal && i === arr.length - 1)).join('') + '</div>' +
+      '<div class="zc-line' + (Z.scr === Z.r ? ' pp-scr' : '') + '">' + Z.cl.slice(0, Z.reveal ? Z.cl.length : Math.min(Z.cl.length, Z.shown + (Z.extra || 0))).map((c, i, arr) => card(c, i, !Z.reveal && i === arr.length - 1)).join('') + '</div>' +
+      (Z.initial && !Z.reveal ? '<p class="an-hint" style="display:inline-block;margin:10px 0 0">' + esc(p.n.split(' ').slice(-1)[0][0].toUpperCase()) + '…</p>' : '') +
       '<div style="height:3px;background:#1E1E1E;margin-top:12px"><div id="zbar" style="height:3px;background:var(--f);width:100%"></div></div></div>' +
       (Z.reveal ? '<p class="muted" style="margin:0">' + (Z.got[Z.myId] > 0 ? 'Preso.' : 'Era ' + esc(p.n) + '.') + ' Prossimo calciatore…</p>' :
         got ? '<div class="tint"><b class="acc">Giusto: +' + Z.got[Z.myId] + '.</b> <span class="muted">Aspetto gli altri.</span></div>' :
         '<form id="zform" class="stack" style="--g:8px" autocomplete="off"><div class="row" style="gap:8px"><input id="zin" class="in1" data-gin="zin" value="' + esc(Z.inp) + '" placeholder="' + (locked ? 'Errore: aspetta…' : 'Scrivi il calciatore') + '" spellcheck="false"><button class="btn c" style="width:auto;padding:0 18px"><span>Ok</span></button></div>' + (Z.wrong ? '<p class="muted" style="margin:0;color:#E5484D">' + esc(Z.wrong) + ': no.</p>' : '') + '<div id="zsug"></div></form>') +
+      (Z.pp && !Z.reveal ? C.pp.btn(Z.pp) : '') +
       '<button class="ghost" data-act="zleave">' + (Z.mode === 'online' ? 'Arrenditi' : 'Esci') + '</button></div>';
   }
   function silhouette(p) {
@@ -124,9 +176,14 @@ window.OPG.reg(function (A, C) {
       start: () => ({ seed: Math.floor(Math.random() * 1e9) }),
       onStart: (d) => { if (!Z || Z.phase !== 'wait') return; start({ mode: 'online', phase: 'play', players: m.players, myId: m.myId, seed: +d.seed, n: Z.n }); },
       onMsg: (peer, d) => {
-        if (!Z || Z.res || d.t !== 'ca' || !Z.players[peer]) return;
+        if (!Z || Z.res || !Z.players[peer]) return;
+        const foeP = Z.players[peer].team !== Z.players[Z.myId].team;
+        if (d.t === 'pp') { if (foeP) C.pp.incoming(Z.pp, d, Z.players[peer].nick); A.render(); return; }
+        if (d.t === 'ppnull') { if (foeP) C.pp.nulled(Z.pp); return; }
+        if (d.t === 'cb') { Z.score[peer] += Math.max(-150, Math.min(150, +d.v || 0)); A.render(); return; }
+        if (d.t !== 'ca') return;
         if (d.r !== Z.r || Z.got[peer] != null || Z.reveal) return;
-        const pts = Math.max(0, Math.min(100, +d.p || 0)); Z.got[peer] = pts; Z.score[peer] += pts;
+        const pts = Math.max(-150, Math.min(400, +d.p || 0)); Z.got[peer] = pts; Z.score[peer] += pts;
         if (allIn()) endRound(); else A.render();
       },
       onLeft: (peer) => { if (!Z || Z.res) return; if (Z.got) { if (Z.got[peer] == null) Z.got[peer] = 0; } const mine = Z.players[Z.myId].team; const left = Z.players[peer]; delete Z.players[peer]; if (left && left.team !== mine && !Object.values(Z.players).some((p) => p.team !== mine)) finish('Gli avversari hanno lasciato la partita.'); else A.render(); },
