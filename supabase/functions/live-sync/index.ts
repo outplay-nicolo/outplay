@@ -8,8 +8,8 @@ const ST: Record<string, string> = { IN_PLAY: 'LIVE', PAUSED: 'HT', FINISHED: 'F
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 async function fd(path: string) {
-  const r = await fetch('https://api.football-data.org/v4/' + path, { headers: { 'X-Auth-Token': Deno.env.get('FOOTBALL_DATA_TOKEN') ?? '' } });
-  if (!r.ok) throw new Error(path + ' → ' + r.status);
+  const r = await fetch('https://api.football-data.org/v4/' + path, { headers: { 'X-Auth-Token': (Deno.env.get('FOOTBALL_DATA_TOKEN') ?? '').trim() } });
+  if (!r.ok) throw new Error(path + ' → ' + r.status + ' ' + (await r.text()).slice(0, 160));
   return r.json();
 }
 
